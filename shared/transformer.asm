@@ -111,6 +111,11 @@ model_init:
     js      .err_mmap
 %endif
 
+    mov     r13, r14                    ; full mmap length (munmap); r14 may shrink
+    ; Do not read a header that is not fully inside the mapping.
+    cmp     r14, 128
+    jb      .err_bad_hdr
+
     ; Verify header magic and version (v1 fp32 scales or v2 fp16 scales)
     cmp     dword [r15 + HDR_MAGIC], ASMBIN_MAGIC
     jne     .err_bad_hdr
@@ -137,31 +142,88 @@ model_init:
     mov     [rbx + CTX_MMAP_BASE], r15
     mov     [rbx + CTX_MMAP_SIZE], r14
 
-    ; Load scalar dimensions from header
+    ; Trust the header's own file size only when it fits in what was mapped.
+    mov     rax, [r15 + HDR_FILE_SIZE]
+    cmp     rax, 128
+    jb      .err_bad_hdr
+    cmp     rax, r14
+    ja      .err_bad_hdr
+    mov     r14, rax
+    mov     [rbx + CTX_MMAP_SIZE], r14
+    mov     rax, r15
+    add     rax, r14
+    jc      .err_bad_hdr
+    mov     [rbx + CTX_TOK_BYTES_END], rax
+
+    ; Load scalar dimensions from header. K that reaches quantize_x_q8_0
+    ; (dim, hidden, q_dim) must be a non-zero multiple of 32 and <= Q8_MAX_K.
     mov     eax, [r15 + HDR_DIM]
+    test    eax, eax
+    jz      .err_bad_hdr
+    cmp     rax, Q8_MAX_K
+    ja      .err_bad_hdr
+    test    al, 31
+    jnz     .err_bad_hdr
     mov     [rbx + CTX_DIM], rax
     mov     eax, [r15 + HDR_HIDDEN_DIM]
+    test    eax, eax
+    jz      .err_bad_hdr
+    cmp     rax, Q8_MAX_K
+    ja      .err_bad_hdr
+    test    al, 31
+    jnz     .err_bad_hdr
     mov     [rbx + CTX_HIDDEN_DIM], rax
     mov     eax, [r15 + HDR_N_LAYERS]
+    test    eax, eax
+    jz      .err_bad_hdr
     mov     [rbx + CTX_N_LAYERS], rax
     mov     eax, [r15 + HDR_N_HEADS]
+    test    eax, eax
+    jz      .err_bad_hdr
     mov     [rbx + CTX_N_HEADS], rax
     mov     eax, [r15 + HDR_N_KV_HEADS]
+    test    eax, eax
+    jz      .err_bad_hdr
     mov     [rbx + CTX_N_KV_HEADS], rax
     mov     eax, [r15 + HDR_HEAD_DIM]
+    test    eax, eax
+    jz      .err_bad_hdr
+    cmp     rax, Q8_MAX_K
+    ja      .err_bad_hdr
+    test    al, 31
+    jnz     .err_bad_hdr
     mov     [rbx + CTX_HEAD_DIM], rax
+
+    ; n_heads must be a positive multiple of n_kv_heads (GQA ratio >= 1).
+    mov     rax, [rbx + CTX_N_HEADS]
+    xor     edx, edx
+    div     qword [rbx + CTX_N_KV_HEADS]
+    test    rdx, rdx
+    jnz     .err_bad_hdr
+    test    rax, rax
+    jz      .err_bad_hdr
 
     ; q_dim = n_heads * head_dim; kv_dim = n_kv_heads * head_dim
     mov     rax, [rbx + CTX_N_HEADS]
-    imul    rax, [rbx + CTX_HEAD_DIM]
+    mul     qword [rbx + CTX_HEAD_DIM]
+    test    rdx, rdx
+    jnz     .err_bad_hdr
+    cmp     rax, Q8_MAX_K
+    ja      .err_bad_hdr
     mov     [rbx + CTX_Q_DIM], rax
     mov     rax, [rbx + CTX_N_KV_HEADS]
-    imul    rax, [rbx + CTX_HEAD_DIM]
+    mul     qword [rbx + CTX_HEAD_DIM]
+    test    rdx, rdx
+    jnz     .err_bad_hdr
     mov     [rbx + CTX_KV_DIM], rax
 
     mov     eax, [r15 + HDR_VOCAB_SIZE]
+    test    eax, eax
+    jz      .err_bad_hdr
     mov     [rbx + CTX_VOCAB_SIZE], rax
     mov     eax, [r15 + HDR_MAX_SEQ_LEN]
+    test    eax, eax
+    jz      .err_bad_hdr
     test    r12, r12
     jz      .use_hdr_seq
     cmp     r12, rax
@@ -171,8 +233,12 @@ model_init:
     mov     [rbx + CTX_MAX_SEQ], rax
 
     mov     rax, [r15 + HDR_LAYER_STRIDE]
+    test    rax, rax
+    jz      .err_bad_hdr
     mov     [rbx + CTX_LAYER_STRIDE], rax
     mov     eax, [r15 + HDR_HT_MASK]
+    cmp     eax, HT_SLOT_MASK
+    jne     .err_bad_hdr
     mov     [rbx + CTX_HT_MASK], rax
     mov     eax, [r15 + HDR_EOS_1]
     mov     [rbx + CTX_EOS_1], rax
@@ -183,30 +249,154 @@ model_init:
     mov     eax, [r15 + HDR_ROPE_THETA]
     mov     [rbx + CTX_ROPE_THETA], eax
 
-    ; Resolve pointers into mmap'd .asmbin
-    mov     rax, [r15 + HDR_OFF_TOKENIZER]
-    add     rax, r15                    ; tok_base
-    mov     rcx, [rax + TOKH_OFF_B2T]
-    add     rcx, rax
-    mov     [rbx + CTX_B2T_PTR], rcx
-    mov     rcx, [rax + TOKH_OFF_OFFSETS]
-    add     rcx, rax
-    mov     [rbx + CTX_TOK_OFFS_PTR], rcx
-    mov     rcx, [rax + TOKH_OFF_BYTES]
-    add     rcx, rax
-    mov     [rbx + CTX_TOK_BYTES_PTR], rcx
-    mov     rcx, [rax + TOKH_OFF_HT]
-    add     rcx, rax
-    mov     [rbx + CTX_HT_PTR], rcx
+    ; rax = absolute pointer, r11 = byte length, r15 = base, r14 = size.
+    ; Carry set when the span is outside the mapping. Clobbers r10.
 
+    mov     rax, [r15 + HDR_OFF_TOKENIZER]
+    cmp     rax, r14
+    jae     .err_bad_hdr
+    add     rax, r15                    ; tok_base
+    jc      .err_bad_hdr
+    mov     r8, rax
+    mov     r11d, 32
+    call    span_in_file
+    jc      .err_bad_hdr
+
+    mov     rax, [r8 + TOKH_OFF_B2T]
+    add     rax, r8
+    jc      .err_bad_hdr
+    mov     r11d, 1024                  ; byte_to_tok[256]
+    call    span_in_file
+    jc      .err_bad_hdr
+    mov     [rbx + CTX_B2T_PTR], rax
+
+    mov     r11, [rbx + CTX_VOCAB_SIZE]
+    inc     r11
+    shl     r11, 2                      ; (vocab+1) * 4, vocab fits in uint32
+    mov     rax, [r8 + TOKH_OFF_OFFSETS]
+    add     rax, r8
+    jc      .err_bad_hdr
+    call    span_in_file
+    jc      .err_bad_hdr
+    mov     [rbx + CTX_TOK_OFFS_PTR], rax
+
+    mov     rax, [r8 + TOKH_OFF_BYTES]
+    add     rax, r8
+    jc      .err_bad_hdr
+    cmp     rax, r15
+    jb      .err_bad_hdr
+    mov     r10, rax
+    sub     r10, r15
+    cmp     r10, r14
+    ja      .err_bad_hdr
+    mov     [rbx + CTX_TOK_BYTES_PTR], rax
+
+    mov     rax, [r8 + TOKH_OFF_HT]
+    add     rax, r8
+    jc      .err_bad_hdr
+    mov     r11, HT_BYTES
+    call    span_in_file
+    jc      .err_bad_hdr
+    mov     [rbx + CTX_HT_PTR], rax
+
+    ; Row stride for the three K values quantize will see.
+    mov     ecx, [rbx + CTX_SCALE_SHIFT]
+    mov     r9, [rbx + CTX_DIM]
+    mov     r10, r9
+    shr     r10, cl
+    add     r9, r10                     ; dim_stride
+    mov     rax, [rbx + CTX_Q_DIM]
+    mov     r10, rax
+    shr     r10, cl
+    add     rax, r10
+    mov     r12, rax                    ; q_stride (r12's max_seq override is consumed)
+    mov     rax, [rbx + CTX_HIDDEN_DIM]
+    mov     r10, rax
+    shr     r10, cl
+    add     rax, r10                    ; hidden_stride in rax
+
+    mov     r8, rax                     ; hidden_stride
+    mov     r11, [rbx + CTX_VOCAB_SIZE]
+    mov     rax, r9
+    mul     r11
+    test    rdx, rdx
+    jnz     .err_bad_hdr
+    mov     r11, rax                    ; embed bytes
     mov     rax, [r15 + HDR_OFF_EMBED]
+    cmp     rax, r14
+    jae     .err_bad_hdr
     add     rax, r15
+    jc      .err_bad_hdr
+    call    span_in_file
+    jc      .err_bad_hdr
     mov     [rbx + CTX_EMB_PTR], rax
+
+    ; Minimum one-layer payload (pad64 is a no-op when row strides are 64-aligned).
+    mov     r11, [rbx + CTX_DIM]
+    add     r11, r11
+    add     r11, [rbx + CTX_HEAD_DIM]
+    add     r11, [rbx + CTX_HEAD_DIM]
+    shl     r11, 2
+    mov     rax, [rbx + CTX_Q_DIM]
+    mul     r9
+    test    rdx, rdx
+    jnz     .err_bad_hdr
+    add     r11, rax
+    jc      .err_bad_hdr
+    mov     rax, [rbx + CTX_KV_DIM]
+    mul     r9
+    test    rdx, rdx
+    jnz     .err_bad_hdr
+    add     r11, rax
+    jc      .err_bad_hdr
+    add     r11, rax
+    jc      .err_bad_hdr
+    mov     rax, [rbx + CTX_DIM]
+    mul     r12
+    test    rdx, rdx
+    jnz     .err_bad_hdr
+    add     r11, rax
+    jc      .err_bad_hdr
+    mov     rax, [rbx + CTX_HIDDEN_DIM]
+    mul     r9
+    test    rdx, rdx
+    jnz     .err_bad_hdr
+    add     r11, rax
+    jc      .err_bad_hdr
+    add     r11, rax
+    jc      .err_bad_hdr
+    mov     rax, r8                     ; hidden_stride
+    mul     qword [rbx + CTX_DIM]
+    test    rdx, rdx
+    jnz     .err_bad_hdr
+    add     r11, rax
+    jc      .err_bad_hdr
+    cmp     r11, [rbx + CTX_LAYER_STRIDE]
+    ja      .err_bad_hdr
+
+    mov     rax, [rbx + CTX_LAYER_STRIDE]
+    mul     qword [rbx + CTX_N_LAYERS]
+    test    rdx, rdx
+    jnz     .err_bad_hdr
+    mov     r11, rax
     mov     rax, [r15 + HDR_OFF_LAYERS]
+    cmp     rax, r14
+    jae     .err_bad_hdr
     add     rax, r15
+    jc      .err_bad_hdr
+    call    span_in_file
+    jc      .err_bad_hdr
     mov     [rbx + CTX_LAYERS_PTR], rax
+
+    mov     r11, [rbx + CTX_DIM]
+    shl     r11, 2
     mov     rax, [r15 + HDR_OFF_FINAL_NORM]
+    cmp     rax, r14
+    jae     .err_bad_hdr
     add     rax, r15
+    jc      .err_bad_hdr
+    call    span_in_file
+    jc      .err_bad_hdr
     mov     [rbx + CTX_FINAL_NORM_PTR], rax
 
     ; Compute single anonymous mmap arena size for all activation buffers + KV cache
@@ -214,9 +404,12 @@ model_init:
     xor     rbp, rbp                    ; running offset = 0
 
     %macro ALLOC_BUF 2
-        ALIGN64 rbp
+        add     rbp, 63
+        jc      .err_bad_hdr
+        and     rbp, -64
         mov     [rbx + %1], rbp
         add     rbp, %2
+        jc      .err_bad_hdr
     %endmacro
 
     mov     rax, [rbx + CTX_DIM]
@@ -229,6 +422,9 @@ model_init:
     shl     rax, 2                      ; q_dim * 4
     ALLOC_BUF CTX_BUF_Q, rax
     mov     rax, [rbx + CTX_KV_DIM]
+    mov     rcx, rax
+    shr     rcx, 62
+    jnz     .err_bad_hdr
     shl     rax, 2                      ; kv_dim * 4
     ALLOC_BUF CTX_BUF_K, rax
     ALLOC_BUF CTX_BUF_V, rax
@@ -238,7 +434,12 @@ model_init:
     ALLOC_BUF CTX_BUF_ATT_OUT, rax
 
     mov     rax, [rbx + CTX_N_HEADS]
-    imul    rax, [rbx + CTX_MAX_SEQ]
+    mul     qword [rbx + CTX_MAX_SEQ]
+    test    rdx, rdx
+    jnz     .err_bad_hdr
+    mov     rcx, rax
+    shr     rcx, 62
+    jnz     .err_bad_hdr
     shl     rax, 2                      ; n_heads * max_seq * 4 (private per-head scores)
     ALLOC_BUF CTX_BUF_ATT_SCR, rax
 
@@ -249,11 +450,11 @@ model_init:
     ALLOC_BUF CTX_BUF_UP, rax
 
     mov     rax, [rbx + CTX_VOCAB_SIZE]
-    shl     rax, 2                      ; vocab_size * 4
+    shl     rax, 2                      ; vocab_size * 4 (vocab fits in uint32)
     ALLOC_BUF CTX_BUF_LOGITS, rax
     ALLOC_BUF CTX_BUF_PROBS, rax
 
-    ; Activation Q8_0 buffers (max K = max(dim, q_dim, hidden_dim) <= hidden_dim + 4096)
+    ; Activation Q8_0 buffers (max K = max(dim, q_dim, hidden_dim) <= Q8_MAX_K)
     mov     rax, [rbx + CTX_HIDDEN_DIM]
     cmp     rax, [rbx + CTX_Q_DIM]
     jae     .kmax_ok
@@ -278,13 +479,22 @@ model_init:
 
     ; KV-cache: each is n_layers * max_seq * kv_dim * 4 bytes
     mov     rax, [rbx + CTX_N_LAYERS]
-    imul    rax, [rbx + CTX_MAX_SEQ]
-    imul    rax, [rbx + CTX_KV_DIM]
+    mul     qword [rbx + CTX_MAX_SEQ]
+    test    rdx, rdx
+    jnz     .err_bad_hdr
+    mul     qword [rbx + CTX_KV_DIM]
+    test    rdx, rdx
+    jnz     .err_bad_hdr
+    mov     rcx, rax
+    shr     rcx, 62
+    jnz     .err_bad_hdr
     shl     rax, 2
     ALLOC_BUF CTX_BUF_K_CACHE, rax
     ALLOC_BUF CTX_BUF_V_CACHE, rax
 
-    ALIGN64 rbp
+    add     rbp, 63
+    jc      .err_bad_hdr
+    and     rbp, -64
     mov     [rbx + CTX_ARENA_SIZE], rbp
 
     ; Allocate arena via anonymous mmap
@@ -314,13 +524,13 @@ model_init:
 
 .err_arena:
     mov     rdi, r15
-    mov     rsi, r14
+    mov     rsi, r13
     call    sys_munmap
     mov     rax, -4
     jmp     .ret
 .err_bad_hdr:
     mov     rdi, r15
-    mov     rsi, r14
+    mov     rsi, r13
     call    sys_munmap
     mov     rax, -3
     jmp     .ret
@@ -342,6 +552,24 @@ model_init:
     pop     r12
     pop     rbp
     pop     rbx
+    ret
+
+; rax = absolute pointer, r11 = length, r15 = base, r14 = size.
+; Carry set when the span is outside the mapping. Clobbers r10.
+span_in_file:
+    cmp     rax, r15
+    jb      .no
+    mov     r10, rax
+    sub     r10, r15
+    jc      .no
+    add     r10, r11
+    jc      .no
+    cmp     r10, r14
+    ja      .no
+    clc
+    ret
+.no:
+    stc
     ret
 
 ; ----------------------------------------------------------------------------
@@ -410,9 +638,14 @@ transformer_forward:
     vdivss  xmm1, xmm1, xmm0
     vmovss  [rsp + 112], xmm1
 
+    mov     rax, [rbx + CTX_N_KV_HEADS]
+    test    rax, rax
+    jz      .done
     mov     rax, [rbx + CTX_N_HEADS]
     xor     edx, edx
     div     qword [rbx + CTX_N_KV_HEADS]
+    test    rax, rax
+    jz      .done
     mov     [rsp + 116], eax
 
     ; 1. Embedding lookup: dequantize row token_id of embed_tokens into buf_x
@@ -532,6 +765,8 @@ transformer_forward:
     mov     r13, [rbx + CTX_N_HEADS]
     mov     r14, [rbx + CTX_HEAD_DIM]
     shl     r14, 2                      ; head_bytes
+    test    r13, r13
+    jz      .qnorm_done
 .qnorm_lp:
     mov     rdi, r12
     mov     rsi, r12
@@ -542,9 +777,12 @@ transformer_forward:
     add     r12, r14
     dec     r13
     jnz     .qnorm_lp
+.qnorm_done:
 
     mov     r12, [rbx + CTX_BUF_K]
     mov     r13, [rbx + CTX_N_KV_HEADS]
+    test    r13, r13
+    jz      .knorm_done
 .knorm_lp:
     mov     rdi, r12
     mov     rsi, r12
@@ -555,6 +793,7 @@ transformer_forward:
     add     r12, r14
     dec     r13
     jnz     .knorm_lp
+.knorm_done:
 
     ; --- 3d. Split-half RoPE on Q and K ---
     mov     rdi, [rbx + CTX_BUF_Q]
@@ -659,6 +898,8 @@ transformer_forward:
     jae     .att_done
 
     ; kv_h = h / gqa_ratio
+    cmp     dword [rsp + 116], 0
+    je      .att_done
     mov     eax, r12d
     xor     edx, edx
     div     dword [rsp + 116]           ; eax = kv_h
@@ -877,6 +1118,8 @@ gqa_attn_range:
     jae     .h_done
 
     ; kv_h = h / gqa_ratio; r13 = layer_kv_base + kv_h * kv_head_stride
+    cmp     dword [rsp + 20], 0
+    je      .h_done
     mov     eax, r12d
     xor     edx, edx
     div     dword [rsp + 20]

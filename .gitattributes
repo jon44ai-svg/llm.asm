@@ -1,0 +1,12 @@
+# Shell scripts and NASM sources must stay LF. A CR in a recipe or a
+# script breaks bash and zsh on Linux.
+* text=auto eol=lf
+
+*.png binary
+*.asmbin binary
+*.safetensors binary
+*.gguf binary
+*.ckpt binary
+*.iso binary
+*.bin binary
+*.o binary

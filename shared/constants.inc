@@ -99,6 +99,12 @@
 %define WORKER_STACK_SIZE   65536
 %define MAX_PROMPT_TOKENS   8192
 %define MAX_GEN_TOKENS      8192
+; quantize_x_q8_0 writes a static buffer of this many int8s.
+; Must match Q8_MAX_K in matmul.asm and the Qwen3 export (K <= 3072).
+%define Q8_MAX_K            16384
+; export_weights.py HT_BITS=19. A different mask makes the BPE probe wrap or spin.
+%define HT_SLOT_MASK        524287
+%define HT_BYTES            8388608          ; (HT_SLOT_MASK+1) * 16
 
 ; --- Runtime Context Struct (g_ctx, 256 bytes in .bss) ---
 %define CTX_MMAP_BASE       0
@@ -154,4 +160,5 @@
 %define CTX_BUF_PROBS       360
 %define CTX_FP16_SCALES     368         ; uint32: 0 = v1 fp32 scales, 1 = v2 fp16 scales
 %define CTX_SCALE_SHIFT     372         ; uint32: 3 = fp32 (K>>3), 4 = fp16 (K>>4)
+%define CTX_TOK_BYTES_END   376         ; one past the last byte of the mapped file
 %define CTX_SIZE            384

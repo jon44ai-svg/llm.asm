@@ -110,6 +110,10 @@ _start:
     jae     .usage
     mov     rdi, [r13 + rbx*8]
     call    parse_u64
+    cmp     rax, MAX_GEN_TOKENS
+    jbe     .n_stored
+    mov     rax, MAX_GEN_TOKENS
+.n_stored:
     mov     [rel opt_max_tok], rax
     jmp     .arg_next
 

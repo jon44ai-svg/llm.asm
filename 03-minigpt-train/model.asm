@@ -86,11 +86,34 @@ gpt_init_layout:
     sub     rsp, 24                     ; 6*8 + 24 + 8 = 80 (16B aligned)
 
     lea     rbx, [rel g_trn]
+    mov     qword [rbx + TRN_PARAM_ARENA], 0
 
-    ; head_dim = dim / heads
+    ; Reject a geometry that would divide by zero or wrap an arena size.
+    cmp     qword [rbx + TRN_HEADS], 0
+    je      .err
+    cmp     qword [rbx + TRN_DIM], 0
+    je      .err
+    cmp     qword [rbx + TRN_LAYERS], 0
+    je      .err
+    cmp     qword [rbx + TRN_HIDDEN], 0
+    je      .err
+    cmp     qword [rbx + TRN_SEQ], 0
+    je      .err
+    cmp     qword [rbx + TRN_BATCH], 0
+    je      .err
+    cmp     qword [rbx + TRN_VOCAB], 0
+    je      .err
+
+    ; head_dim = dim / heads, exact, and a positive multiple of 16.
     mov     rax, [rbx + TRN_DIM]
     xor     edx, edx
     div     qword [rbx + TRN_HEADS]
+    test    rdx, rdx
+    jnz     .err
+    test    rax, rax
+    jz      .err
+    test    al, 15
+    jnz     .err
     mov     [rbx + TRN_HEAD_DIM], rax
 
     ; att_scale = 1.0f / sqrt(head_dim)
@@ -103,6 +126,7 @@ gpt_init_layout:
     ; BT = B * T
     mov     rax, [rbx + TRN_BATCH]
     imul    rax, [rbx + TRN_SEQ]
+    jo      .err
     mov     [rbx + TRN_BT], rax
 
     ; Compute parameter sub-offsets (in FLOAT counts)
@@ -110,51 +134,74 @@ gpt_init_layout:
     mov     r13, [rbx + TRN_HIDDEN]     ; FF
     mov     r14, r12
     imul    r14, r12                    ; D*D
+    jo      .err
     mov     r15, r12
     imul    r15, r13                    ; D*FF
+    jo      .err
 
     ; Within a single layer:
     mov     qword [rbx + TRN_LOFF_LN1], 0
     mov     rax, r12                    ; D
     mov     [rbx + TRN_LOFF_WQ], rax
     add     rax, r14
+    jc      .err
     mov     [rbx + TRN_LOFF_WK], rax
     add     rax, r14
+    jc      .err
     mov     [rbx + TRN_LOFF_WV], rax
     add     rax, r14
+    jc      .err
     mov     [rbx + TRN_LOFF_WO], rax
     add     rax, r14
+    jc      .err
     mov     [rbx + TRN_LOFF_LN2], rax
     add     rax, r12
+    jc      .err
     mov     [rbx + TRN_LOFF_WGATE], rax
     add     rax, r15
+    jc      .err
     mov     [rbx + TRN_LOFF_WUP], rax
     add     rax, r15
+    jc      .err
     mov     [rbx + TRN_LOFF_WDOWN], rax
     add     rax, r15
+    jc      .err
     mov     [rbx + TRN_LAYER_PARAMS], rax ; 2*D + 4*D*D + 3*D*FF
 
     ; Global parameter offsets:
     mov     rcx, [rbx + TRN_VOCAB]
     imul    rcx, r12                    ; V * D
+    jo      .err
     mov     [rbx + TRN_POFF_LAYERS], rcx
 
     imul    rax, [rbx + TRN_LAYERS]     ; L * layer_params
+    jo      .err
     add     rax, rcx                    ; V*D + L*layer_params
+    jc      .err
     mov     [rbx + TRN_POFF_FINAL_LN], rax
     add     rax, r12                    ; + D
+    jc      .err
     mov     [rbx + TRN_POFF_LM_HEAD], rax
     add     rax, rcx                    ; + V*D
+    jc      .err
     mov     [rbx + TRN_N_PARAMS], rax
 
     ; Allocate parameter arena:
     ;   Train mode: params, grads, opt_m, opt_v (4 * aligned(n_params * 4))
     ;   Sample-only mode: params only (1 * aligned(n_params * 4))
+    mov     rcx, rax
+    shr     rcx, 62
+    jnz     .err
     shl     rax, 2                      ; n_params * 4
-    ALIGN64 rax
+    add     rax, 63
+    jc      .err
+    and     rax, -64
     mov     r14, rax                    ; single param block size
     cmp     qword [rbx + TRN_SAMPLE_ONLY], 0
     jne     .param_sample_only
+    mov     rcx, rax
+    shr     rcx, 62
+    jnz     .err
     shl     rax, 2                      ; * 4
 .param_sample_only:
     mov     [rbx + TRN_PARAM_ARENA_SZ], rax
@@ -183,20 +230,37 @@ gpt_init_layout:
     ; Compute per-layer activation block offsets (inside LACT)
     ; ------------------------------------------------------------------------
     mov     r8,  [rbx + TRN_BT]         ; BT
-    mov     r9,  r8
-    imul    r9,  r12
-    shl     r9,  2                      ; BT * D * 4
-    mov     r10, r8
-    imul    r10, r13
-    shl     r10, 2                      ; BT * FF * 4
-    mov     r11, r8
-    shl     r11, 2                      ; BT * 4
+    mov     rax, r8
+    imul    rax, r12
+    jo      .err
+    mov     rcx, rax
+    shr     rcx, 62
+    jnz     .err
+    shl     rax, 2                      ; BT * D * 4
+    mov     r9, rax
+    mov     rax, r8
+    imul    rax, r13
+    jo      .err
+    mov     rcx, rax
+    shr     rcx, 62
+    jnz     .err
+    shl     rax, 2                      ; BT * FF * 4
+    mov     r10, rax
+    mov     rax, r8
+    mov     rcx, rax
+    shr     rcx, 62
+    jnz     .err
+    shl     rax, 2                      ; BT * 4
+    mov     r11, rax
 
     xor     rbp, rbp
     %macro ALLOC_LOFF 2
-        ALIGN64 rbp
+        add     rbp, 63
+        jc      .err
+        and     rbp, -64
         mov     [rbx + %1], rbp
         add     rbp, %2
+        jc      .err
     %endmacro
 
     ALLOC_LOFF TRN_OFF_LN1_OUT, r9
@@ -208,8 +272,14 @@ gpt_init_layout:
     ; Probs: B * H * T * T * 4
     mov     rax, [rbx + TRN_BATCH]
     imul    rax, [rbx + TRN_HEADS]
+    jo      .err
     imul    rax, [rbx + TRN_SEQ]
+    jo      .err
     imul    rax, [rbx + TRN_SEQ]
+    jo      .err
+    mov     rcx, rax
+    shr     rcx, 62
+    jnz     .err
     shl     rax, 2
     ALLOC_LOFF TRN_OFF_PROBS,   rax
 
@@ -220,7 +290,9 @@ gpt_init_layout:
     ALLOC_LOFF TRN_OFF_GATE,    r10
     ALLOC_LOFF TRN_OFF_UP,      r10
     ALLOC_LOFF TRN_OFF_ACT,     r10
-    ALIGN64 rbp
+    add     rbp, 63
+    jc      .err
+    and     rbp, -64
     mov     [rbx + TRN_LACT_STRIDE], rbp
 
     ; ------------------------------------------------------------------------
@@ -228,20 +300,26 @@ gpt_init_layout:
     ; ------------------------------------------------------------------------
     xor     rbp, rbp
     %macro ALLOC_ABUF 2
-        ALIGN64 rbp
+        add     rbp, 63
+        jc      .err
+        and     rbp, -64
         mov     [rbx + %1], rbp
         add     rbp, %2
+        jc      .err
     %endmacro
 
     ; layer_x: (L + 1) * BT * D * 4
     mov     rax, [rbx + TRN_LAYERS]
     inc     rax
+    jz      .err
     imul    rax, r9
+    jo      .err
     ALLOC_ABUF TRN_BUF_LAYER_X, rax
 
     ; LACT: L * lact_stride (in sample_only, only 1 layer needed? Keep L layers, tiny for B=1!)
     mov     rax, [rbx + TRN_LAYERS]
     imul    rax, [rbx + TRN_LACT_STRIDE]
+    jo      .err
     ALLOC_ABUF TRN_BUF_LACT, rax
 
     ALLOC_ABUF TRN_BUF_FINAL_OUT, r9
@@ -250,6 +328,10 @@ gpt_init_layout:
     ; logits: BT * V * 4
     mov     rax, r8
     imul    rax, [rbx + TRN_VOCAB]
+    jo      .err
+    mov     rcx, rax
+    shr     rcx, 62
+    jnz     .err
     shl     rax, 2
     ALLOC_ABUF TRN_BUF_LOGITS, rax
     ALLOC_ABUF TRN_BUF_LOSSES, r11
@@ -257,18 +339,24 @@ gpt_init_layout:
     ; buf_wt: max(D*D, D*FF, V*D) * 4 for W^T transpose
     mov     rax, r12
     imul    rax, r12                    ; D*D
+    jo      .err
     mov     rcx, r12
     imul    rcx, r13                    ; D*FF
+    jo      .err
     cmp     rcx, rax
     jbe     .wt1
     mov     rax, rcx
 .wt1:
     mov     rcx, [rbx + TRN_VOCAB]
     imul    rcx, r12                    ; V*D
+    jo      .err
     cmp     rcx, rax
     jbe     .wt2
     mov     rax, rcx
 .wt2:
+    mov     rcx, rax
+    shr     rcx, 62
+    jnz     .err
     shl     rax, 2
     ALLOC_ABUF TRN_BUF_WT, rax
 
@@ -284,11 +372,18 @@ gpt_init_layout:
 
     ; RoPE buffers: inv_freq [hd/2 * 8], cos [T * hd/2 * 4], sin [T * hd/2 * 4]
     mov     rax, [rbx + TRN_HEAD_DIM]
+    mov     rcx, rax
+    shr     rcx, 62
+    jnz     .err
     shl     rax, 2                      ; (hd/2) * 8
     ALLOC_ABUF TRN_BUF_INV_FREQ, rax
     mov     rax, [rbx + TRN_HEAD_DIM]
     shr     rax, 1
     imul    rax, [rbx + TRN_SEQ]
+    jo      .err
+    mov     rcx, rax
+    shr     rcx, 62
+    jnz     .err
     shl     rax, 2                      ; T * (hd/2) * 4
     ALLOC_ABUF TRN_BUF_ROPE_COS, rax
     ALLOC_ABUF TRN_BUF_ROPE_SIN, rax
@@ -297,10 +392,15 @@ gpt_init_layout:
     ALLOC_ABUF TRN_BUF_BATCH_X, r11
     ALLOC_ABUF TRN_BUF_BATCH_Y, r11
     mov     rax, [rbx + TRN_VOCAB]
+    mov     rcx, rax
+    shr     rcx, 62
+    jnz     .err
     shl     rax, 2
     ALLOC_ABUF TRN_BUF_SAMPLE_P, rax
 
-    ALIGN64 rbp
+    add     rbp, 63
+    jc      .err
+    and     rbp, -64
     mov     [rbx + TRN_ACT_ARENA_SZ], rbp
 
     mov     rdi, rbp
@@ -353,6 +453,13 @@ gpt_init_layout:
     xor     eax, eax
     jmp     .ret
 .err:
+    mov     rdi, [rbx + TRN_PARAM_ARENA]
+    test    rdi, rdi
+    jz      .err_ret
+    mov     rsi, [rbx + TRN_PARAM_ARENA_SZ]
+    call    sys_munmap
+    mov     qword [rbx + TRN_PARAM_ARENA], 0
+.err_ret:
     mov     rax, -1
 .ret:
     add     rsp, 24

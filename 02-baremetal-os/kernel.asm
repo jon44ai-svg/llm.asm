@@ -1159,6 +1159,10 @@ parse_cmdline:
     jz      .chk_ctx
     lea     rdi, [rel cmd_val_buf]
     call    parse_u64
+    cmp     rax, MAX_GEN_TOKENS
+    jbe     .max_tok_stored
+    mov     rax, MAX_GEN_TOKENS
+.max_tok_stored:
     mov     [rel opt_max_tok], rax
     jmp     .tok_lp
 

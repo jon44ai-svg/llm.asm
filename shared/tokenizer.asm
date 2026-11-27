@@ -83,8 +83,12 @@ tok_encode_bpe:
     mov     rdx, rax
     imul    rdx, rsi
     shr     rdx, HT_SHIFT
+    lea     r12, [r14 + 1]              ; at most mask+1 probes (stops a full table)
 
 .probe_lp:
+    test    r12, r12
+    jz      .scan_next
+    dec     r12
     mov     rdi, rdx
     shl     rdi, 4                      ; slot * 16 bytes
     mov     r8d, [r13 + rdi + HT_RANK]
@@ -225,10 +229,17 @@ tok_write_stdout:
     mov     rcx, [rax + CTX_TOK_OFFS_PTR]
     mov     edx, [rcx + rdi*4]          ; start offset
     mov     r8d, [rcx + rdi*4 + 4]      ; end offset
+    cmp     r8d, edx
+    jbe     .ret                        ; empty, or end < start (would wrap the length)
     sub     r8, rdx                     ; byte length
-    jz      .ret
     mov     rsi, [rax + CTX_TOK_BYTES_PTR]
     add     rsi, rdx                    ; buf ptr
+    jc      .ret
+    mov     rcx, rsi
+    add     rcx, r8
+    jc      .ret
+    cmp     rcx, [rax + CTX_TOK_BYTES_END]
+    ja      .ret
     mov     edi, 1                      ; stdout
     mov     rdx, r8                     ; len
     jmp     sys_write_all               ; tail call!

@@ -76,7 +76,7 @@ TRAIN_OBJS := \
 	$(TRAIN_BUILD)/tui.o \
 	$(TRAIN_BUILD)/main.o
 
-.PHONY: all inference test-math check os os-check os-iso os-run train train-check check-all clean
+.PHONY: all inference test-math check os os-check os-iso os-run train train-check check-all clean download-model
 
 all: inference $(TEST) os train
 
@@ -148,12 +148,15 @@ os-check: $(OS_ELF)
 	wc -l $(P2_DIR)/*.asm $(P2_DIR)/*.inc $(P2_DIR)/linker.ld
 
 os-iso: $(OS_ELF)
-	bash scripts/mkiso.sh "$(OS_ELF)" "$(MODEL)" "$(OS_ISO)" '$(CMDLINE)'
+	$(file >$(BUILD)/cmdline.txt,$(value CMDLINE))
+	bash scripts/mkiso.sh "$(OS_ELF)" "$(MODEL)" "$(OS_ISO)" "$(BUILD)/cmdline.txt"
 
 os-run: $(OS_ELF)
-	qemu-system-x86_64 -enable-kvm -cpu host -m $(RAM) -smp $(SMP) \
-		-kernel $(OS_ELF) -initrd "$(MODEL)" \
-		-append '$(CMDLINE)' -nographic
+	$(file >$(BUILD)/cmdline.txt,$(value CMDLINE))
+	bash scripts/os-run.sh "$(OS_ELF)" "$(MODEL)" "$(SMP)" "$(RAM)" "$(BUILD)/cmdline.txt"
+
+download-model:
+	zsh scripts/download-model.zsh
 
 # --- Phase 3 Targets ---
 $(TRAIN_BUILD):

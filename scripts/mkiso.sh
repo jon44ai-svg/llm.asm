@@ -9,10 +9,32 @@
 # ============================================================================
 set -euo pipefail
 
-KERNEL_ELF="${1:?usage: mkiso.sh <asm-llm-os.elf> <model.asmbin> <out.iso> [cmdline]}"
+KERNEL_ELF="${1:?usage: mkiso.sh <asm-llm-os.elf> <model.asmbin> <out.iso> [cmdline-file]}"
 MODEL_BIN="${2:?missing model.asmbin}"
 OUT_ISO="${3:?missing output .iso path}"
-CMDLINE="${4:-}"
+CMDLINE_FILE="${4:-}"
+CMDLINE=""
+if [[ -n "$CMDLINE_FILE" ]]; then
+    if [[ ! -f "$CMDLINE_FILE" ]]; then
+        echo "error: cmdline file not found: $CMDLINE_FILE" >&2
+        exit 1
+    fi
+    CMDLINE="$(cat -- "$CMDLINE_FILE")"
+fi
+
+# Double quote and apostrophe stay legal so prompt="don't" works.
+# Everything else that is special to the shell or to GRUB is refused.
+reject_cmdline() {
+    local s="$1" c
+    local -a bad=( $'\n' $'\r' '`' '$' '\' ';' '#' '&' '|' '<' '>' '{' '}' '(' ')' )
+    for c in "${bad[@]}"; do
+        if [[ "$s" == *"$c"* ]]; then
+            echo "error: cmdline contains a character that is special to the shell or to GRUB" >&2
+            return 1
+        fi
+    done
+}
+reject_cmdline "$CMDLINE"
 
 if [[ ! -f "$KERNEL_ELF" ]]; then
     echo "error: kernel not found: $KERNEL_ELF" >&2
@@ -33,20 +55,22 @@ ISO_ROOT="$WORK_DIR/iso"
 mkdir -p "$ISO_ROOT/boot/grub"
 cp "$KERNEL_ELF" "$ISO_ROOT/boot/asm-llm-os.elf"
 
-# Note: quote cmdline carefully for GRUB2 multiboot command
-cat > "$ISO_ROOT/boot/grub/grub.cfg" <<EOF
-serial --unit=0 --speed=115200 --word=8 --parity=no --stop=1
-terminal_input console serial
-terminal_output console serial
-set timeout=0
-set default=0
-
-menuentry "asm-llm OS v2.0 (Bare-Metal Qwen3-0.6B in Pure x86-64 Assembly)" {
-    multiboot /boot/asm-llm-os.elf ${CMDLINE}
-    module /boot/model.asmbin
-    boot
-}
-EOF
+# The cmdline is a printf argument, so quotes inside it stay data.
+{
+    printf '%s\n' \
+        'serial --unit=0 --speed=115200 --word=8 --parity=no --stop=1' \
+        'terminal_input console serial' \
+        'terminal_output console serial' \
+        'set timeout=0' \
+        'set default=0' \
+        '' \
+        'menuentry "asm-llm OS v2.0 (Bare-Metal Qwen3-0.6B in Pure x86-64 Assembly)" {'
+    printf '    multiboot /boot/asm-llm-os.elf %s\n' "$CMDLINE"
+    printf '%s\n' \
+        '    module /boot/model.asmbin' \
+        '    boot' \
+        '}'
+} > "$ISO_ROOT/boot/grub/grub.cfg"
 
 # Path A: BIOS+UEFI hybrid ISO via grub-mkrescue
 if [[ -d /usr/lib/grub/i386-pc ]] && command -v grub-mkrescue >/dev/null 2>&1; then

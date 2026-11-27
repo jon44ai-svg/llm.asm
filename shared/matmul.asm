@@ -125,6 +125,11 @@ dequant_row_q8_0:
 ;   q8_xs[0..K/32] : float32 scale = max_abs / 127.0f
 ; ----------------------------------------------------------------------------
 quantize_x_q8_0:
+    cmp     rsi, Q8_MAX_K
+    jbe     .k_cap_ok
+    mov     rsi, Q8_MAX_K               ; never store past q8_xq / q8_xs
+.k_cap_ok:
+    and     rsi, -32                    ; whole 32-wide blocks only
     mov     rcx, rsi
     shr     rcx, 5                      ; nb = K / 32
     lea     r9, [rel q8_xq]
