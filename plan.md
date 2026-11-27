@@ -260,7 +260,7 @@ Run existing CPU and protected-project tests before and after GPU integration. I
 
 ### Primary risks
 
-- **Backend availability:** the current WSL stack lacks a visible Dozen Vulkan ICD and RADV has no `/dev/dri`; PowerShell interop is unavailable in this session. Mitigation is to compare WSL, Windows-native, and native-Linux routes with evidence before additional kernel work.
+- **Backend availability:** the current WSL stack lacks a visible Dozen Vulkan ICD and RADV has no `/dev/dri`. Windows-native Vulkan does enumerate the Vega 8 through the full PowerShell path, but the buffer-add dispatch remains untested. Mitigation is to compile and run that probe via the shared UNC source before additional kernel work.
 - **False hardware confidence:** llvmpipe is Vulkan-capable but CPU-backed. The probe explicitly identifies software devices and must keep that behavior.
 - **Shared-memory bandwidth:** the Vega 8 and CPU share system memory, making nominal GPU compute capability a poor predictor of single-token decode speed. Measure full costs and stop at Phase 2 if the predeclared threshold is missed.
 - **Memory mapping assumptions:** Vulkan buffers are not automatically aliases of the `.asmbin` mapping. Test actual memory properties and retain one-time staging as a fallback.
@@ -277,8 +277,8 @@ Use dated entries with decision, evidence, alternatives considered, owner, and r
 2. CPU inference remains the reference and fallback; tokenizer/chat/sampling remain host-owned initially.
 3. The initial matvec dequantizes Q8_0 weights and uses FP16-capable arithmetic with FP32 accumulation unless testing justifies a change.
 4. Prompt batching is deferred until single-token decode is correct and the matvec go/no-go has passed.
-5. WSL Dozen, Windows-native Vulkan, and native Linux RADV are candidates only; none is declared the working hardware route yet.
-6. In the current shell, `powershell.exe` could not be invoked (`not found`, exit 127). The unblock condition is a WSL environment where PowerShell interop is callable or a user-run Windows-side diagnostic that returns adapter/runtime information; do not copy the source tree as a workaround.
+5. Windows-native Vulkan is currently the preferred probe route: PowerShell 5.1.26100.9818 was invoked through `/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe`; the WSL UNC repo path is readable; `vulkaninfo.exe` reports the Vega 8 (`1002:15d8`) with compute queues and timestamps. This is device enumeration only, not a completed buffer-add pass.
+6. WSL Dozen and native Linux RADV remain unverified alternatives. The WSL source tree stays canonical; use the UNC share rather than copying the project. The next unblock condition is a verified Windows compiler/link invocation plus SPIR-V shader compilation and buffer-add output on the Vega 8.
 
 ### Run-order checklist
 
