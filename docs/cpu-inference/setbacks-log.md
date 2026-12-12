@@ -109,3 +109,20 @@ dated entries with observation / impact / rule. Companion to
   No local IQ GGUF exists, so the >0.99 real-file gate remains unexercised.
 - **Rule:** fetch-heavy probe priors raise μ₀; conditional-GO for Wave-2
   (IQ2_XS/IQ3_S first) gated on a real IQ file arriving in `models/gguf/`.
+
+## 2026-12-12 — WS4 implementation dies 3rd time on worktree permission denial
+
+- **Observation:** WS4 impl (bg-14, shell-only brief) stopped on "a required
+  tool permission was denied" after 18 tool uses / 938k tokens. Its dying
+  finding is valuable: `SmolLM2-360M-Instruct-Q4_K_M.gguf` is mixed-type with
+  `dim=960`, not a multiple of 256 — the v3 packed loader gate (multiples of
+  256) rejects it, so the planned GGUF `--raw` gate route is blocked; the
+  no-QK-norm gate must go through the Q8_0 export path (needs BF16 safetensors
+  or a Q8_0 GGUF tensor repack) instead.
+- **Impact:** WS4 impl has now failed at dispatch (crash), prep-retry
+  (permission), and impl-retry (permission). Worktree state must be audited —
+  partial edits may exist (chrry-pick/rebase was coordinator-done; delegate
+  edits unknown).
+- **Rule:** retry #3 brief must be minimal (single-file verify_ref mode first,
+  commit-ready), shell-python patching only, and explicitly route the gate
+  via Q8_0 tensors. Dashboard lesson row appended in estimates.jsonl.

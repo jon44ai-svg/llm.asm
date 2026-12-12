@@ -21,17 +21,19 @@ PRIORS = {"kernel": (0.35, 0.55), "bench": (0.20, 0.50), "probe": (0.15, 0.45),
           "docs": (0.15, 0.45), "prep": (0.15, 0.45)}
 ORDER = ["ws1", "ws8", "ws3", "ws7", "ws9", "ws10", "ws2", "ws4", "ws5", "ws6"]
 STATUS = {
- "ws1": ("Q4_K finish+verify", "MERGED 40b74a8 · v3 frozen", True),
- "ws8": ("Bench MCP budget fix", "collected · budget proven 114.6s/120s (contention t2 TIMEOUT)", True),
- "ws3": ("IQ/TQ prototype", "collected · conditional GO (synthetic only)", True),
- "ws7": ("LoRA merge prototype", "collected · merge-at-export wins", True),
- "ws9": ("Qwen3.8/Qwen4 gate", "collected · NO-GO verdict", True),
- "ws10": ("Docs consolidation", "MERGED 422208b", True),
- "ws2": ("K-quants impl", "collected · unit-proven vs ggml-exact oracle; tok/s unmeasured (host busy)", True),
- "ws4": ("No-QK-norm impl", "running (re-dispatch after permission denial)", False),
- "ws5": ("Specials/EOS impl", "queued behind WS4", False),
- "ws6": ("GGUF loader probe", "collected · packed-v3 29/35 provisional", True),
+ "ws1": ("Q4_K finish+verify", "MERGED 40b74a8 · v3 frozen"),
+ "ws8": ("Bench MCP budget fix", "MERGED ad7eab2 · budget proven 114.6s/120s (contention t2 TIMEOUT)"),
+ "ws3": ("IQ/TQ prototype", "collected · conditional GO (synthetic only)"),
+ "ws7": ("LoRA merge prototype", "collected · merge-at-export wins"),
+ "ws9": ("Qwen3.8/Qwen4 gate", "collected · NO-GO verdict"),
+ "ws10": ("Docs consolidation", "MERGED 422208b"),
+ "ws2": ("K-quants impl", "MERGED 90003c8 · unit-proven vs ggml-exact oracle; tok/s unmeasured (host busy)"),
+ "ws4": ("No-QK-norm impl", "running bg-14 (impl retry, shell-only)"),
+ "ws5": ("Specials/EOS impl", "running bg-15 (impl)"),
+ "ws6": ("GGUF loader probe", "collected · packed-v3 29/35 provisional"),
 }
+# Done is derived from data (an `actual` row exists), never from done_frac on
+# the latest row — lesson rows carry done_frac=None and must not un-done work.
 
 def load_rows(path):
     rows = []
@@ -70,15 +72,19 @@ def main():
     cards, running, p90s = [], 0, []
     for ws in ORDER:
         r = latest.get(ws, {})
-        title, state, done = STATUS[ws]
+        title, state = STATUS[ws]
+        done = any(x["ws"] == ws and x.get("kind") == "actual" for x in rows)
         cls = r.get("phase_class", "docs")
         mu, var, n = posterior(cls, actuals)
         s0 = PRIORS.get(cls, (0.15, 0.45))[1]
         factor = math.exp(mu + 1.28 * math.sqrt(var + s0 * s0 / (n + 1)))
         if not done: running += 1
-        remain = 0.0 if done else max(0.0, (r.get("est_min_p50") or 30) * (1 - (r.get("done_frac") or 0.3)))
+        # Running-time only: delegate-reported elapsed_min (never now-started_at,
+        # which counts machine-off / crash-dead wall-clock). Fallback 0.
+        elapsed = max((x.get("elapsed_min") or 0) for x in rows if x["ws"] == ws) if rows else 0
+        remain = 0.0 if done else max(0.0, (r.get("est_min_p50") or 30) - elapsed)
         p90 = remain * factor; p90s.append(p90)
-        pct = 100 if done else int((r.get("done_frac") or 0.3) * 100)
+        pct = 100 if done else min(99, int(elapsed / max(1, (r.get("est_min_p50") or 30)) * 100))
         color = "#2ecc71" if done else "#f9a825"
         cards.append(f"""<div class="card" style="border-left:4px solid {color}"><h3>{ws.upper()} · {html.escape(title)}</h3>
 <div class="sub">{html.escape(state)} · class {cls}</div>
