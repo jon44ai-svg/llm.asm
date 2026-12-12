@@ -1,15 +1,36 @@
 import type { ReactNode } from 'react';
 import { Card, SimpleGrid, Stack, Text, Title } from '@mantine/core';
-import type { AgentTokens, EstimateRow } from '../data/types';
+import type { AgentTokens, EstimateRow, WsMeta } from '../data/types';
 import { fmtCompact, fmtInt, fmtMinutes, fmtUsd } from '../lib/format';
 import { Nr, Stat, WsCard } from './Shared';
 import type { WsSummary } from './Shared';
 
+function finiteOrNull(value: number | null): number | null {
+  return value != null && Number.isFinite(value) ? value : null;
+}
+
+/** Latest non-lesson row carrying estimate fields; falls back to the file-last row. */
+function latestEstimateRow(rows: EstimateRow[]): EstimateRow {
+  for (let i = rows.length - 1; i >= 0; i -= 1) {
+    const row = rows[i];
+    if (row.kind === 'lesson') continue;
+    if (finiteOrNull(row.est_min_p50) != null || finiteOrNull(row.est_min_p90) != null) {
+      return row;
+    }
+    if (row.kind === 'actual' || row.kind === 'checkpoint' || row.kind === 'estimate') {
+      return row;
+    }
+  }
+  return rows[rows.length - 1] ?? rows[0];
+}
+
 export function OverviewTab({
   estimates,
+  workstreams,
   tokens,
 }: {
   estimates: EstimateRow[];
+  workstreams: Record<string, WsMeta>;
   tokens: AgentTokens[];
 }): ReactNode {
   const byWs = new Map<string, EstimateRow[]>();
@@ -21,17 +42,35 @@ export function OverviewTab({
   }
 
   const summaries: WsSummary[] = [...byWs.entries()]
-    .map(([ws, rows]) => {
-      const latest = rows[rows.length - 1] ?? rows[0];
+    .map(([ws, rows]): WsSummary => {
+      const latest = latestEstimateRow(rows);
+      const lastRow = rows[rows.length - 1] ?? rows[0];
       const isDone = rows.some((r) => r.kind === 'actual' && r.actual_min != null);
-      return { ws, rows, latest, isDone };
+      const meta = workstreams[ws] ?? null;
+      const elapsedMax = rows.reduce(
+        (max, r) => Math.max(max, finiteOrNull(r.elapsed_min) ?? 0),
+        0,
+      );
+      const rawP50 = finiteOrNull(latest.est_min_p50);
+      const rawP90 = finiteOrNull(latest.est_min_p90);
+      const remainP50 = isDone ? 0 : rawP50 != null ? Math.max(0, rawP50 - elapsedMax) : null;
+      const p90Remaining: number | null = isDone
+        ? 0
+        : meta?.bayes
+          ? remainP50 != null
+            ? remainP50 * meta.bayes.factor
+            : null
+          : rawP90 != null && remainP50 != null
+            ? Math.max(0, rawP90 - elapsedMax)
+            : null;
+      return { ws, rows, latest, lastRow, isDone, p90Remaining, meta };
     })
     .sort((a, b) => a.ws.localeCompare(b.ws));
 
   const doneCount = summaries.filter((s) => s.isDone).length;
   const runningCount = summaries.length - doneCount;
-  const p90Sum = summaries.reduce((sum, s) => sum + (s.latest.est_min_p90 ?? 0), 0);
-  const hasAnyP90 = summaries.some((s) => s.latest.est_min_p90 != null);
+  const p90Sum = summaries.reduce((sum, s) => sum + (s.p90Remaining ?? 0), 0);
+  const hasAnyP90 = summaries.some((s) => s.p90Remaining != null);
 
   const totalTokens = tokens.reduce((sum, t) => sum + (t.total_tokens ?? 0), 0);
   const totalToolUses = tokens.reduce((sum, t) => sum + (t.tool_uses ?? 0), 0);
@@ -51,7 +90,7 @@ export function OverviewTab({
             <Stat label="running">
               {summaries.length > 0 ? String(runningCount) : <Nr />}
             </Stat>
-            <Stat label="sum p90 remaining" hint="latest row per WS">
+            <Stat label="sum p90 remaining" hint="Bayes predictive; done = 0">
               {hasAnyP90 ? fmtMinutes(p90Sum) ?? <Nr /> : <Nr />}
             </Stat>
             <Stat label="total tokens">

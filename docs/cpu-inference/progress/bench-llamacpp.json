@@ -1,0 +1,310 @@
+{
+  "schema": 1,
+  "generated_at": "2026-12-12T20:53:50.063236+00:00",
+  "protocol": {
+    "warmup_runs": 1,
+    "measured_reps": 3,
+    "statistic": "median",
+    "gate": "loadavg<0.5 preferred, else labelled loaded",
+    "prompt": "fixed 32-token prompt, greedy, -n 64 decode",
+    "noise": "never run two benchmarks concurrently (mkdir lock)"
+  },
+  "runs": [
+    {
+      "model_id": "gguf-qwen3-0.6b-q8_0",
+      "engine": "llamacpp",
+      "quant": "Q8_0",
+      "path": "models/gguf/Qwen3-0.6B-Q8_0.gguf",
+      "model_bytes": 639447744,
+      "threads": 2,
+      "prefill_tps": 30.95,
+      "decode_tps": 9.08,
+      "rss_mb": 701,
+      "wall_s": 19.98,
+      "samples": [
+        {
+          "n_prompt": 32,
+          "n_gen": 0,
+          "avg_ts": 30.947456,
+          "stddev_ts": 2.285553
+        },
+        {
+          "n_prompt": 0,
+          "n_gen": 16,
+          "avg_ts": 9.08054,
+          "stddev_ts": 0.097963
+        }
+      ],
+      "measured_at": "2026-12-12T20:52:02.698969+00:00",
+      "loadavg": 0.95068359375,
+      "loaded": true,
+      "confidence": "measured",
+      "reason": null,
+      "protocol": {
+        "prompt_tokens": 32,
+        "gen_tokens": 64,
+        "reps": 3,
+        "warmup": 1
+      }
+    },
+    {
+      "model_id": "gguf-qwen3-0.6b-q8_0",
+      "engine": "llamacpp",
+      "quant": "Q8_0",
+      "path": "models/gguf/Qwen3-0.6B-Q8_0.gguf",
+      "model_bytes": 639447744,
+      "threads": 4,
+      "prefill_tps": 43.35,
+      "decode_tps": 9.24,
+      "rss_mb": 701,
+      "wall_s": 10.0,
+      "samples": [
+        {
+          "n_prompt": 32,
+          "n_gen": 0,
+          "avg_ts": 43.348802,
+          "stddev_ts": 0.677259
+        },
+        {
+          "n_prompt": 0,
+          "n_gen": 16,
+          "avg_ts": 9.236495,
+          "stddev_ts": 0.313902
+        }
+      ],
+      "measured_at": "2026-12-12T20:52:14.702103+00:00",
+      "loadavg": 1.423828125,
+      "loaded": true,
+      "confidence": "measured",
+      "reason": null,
+      "protocol": {
+        "prompt_tokens": 32,
+        "gen_tokens": 64,
+        "reps": 3,
+        "warmup": 1
+      }
+    },
+    {
+      "model_id": "gguf-qwen3-0.6b-q4_k_m",
+      "engine": "llamacpp",
+      "quant": "Q4_K_M",
+      "path": "models/gguf/Qwen3-0.6B-Q4_K_M.gguf",
+      "model_bytes": 396705472,
+      "threads": 2,
+      "prefill_tps": 34.24,
+      "decode_tps": 12.85,
+      "rss_mb": 673,
+      "wall_s": 15.27,
+      "samples": [
+        {
+          "n_prompt": 32,
+          "n_gen": 0,
+          "avg_ts": 34.23685,
+          "stddev_ts": 3.578051
+        },
+        {
+          "n_prompt": 0,
+          "n_gen": 16,
+          "avg_ts": 12.845295,
+          "stddev_ts": 0.234148
+        }
+      ],
+      "measured_at": "2026-12-12T20:52:31.977280+00:00",
+      "loadavg": 1.6376953125,
+      "loaded": true,
+      "confidence": "measured",
+      "reason": null,
+      "protocol": {
+        "prompt_tokens": 32,
+        "gen_tokens": 64,
+        "reps": 3,
+        "warmup": 1
+      }
+    },
+    {
+      "model_id": "gguf-qwen3-0.6b-q4_k_m",
+      "engine": "llamacpp",
+      "quant": "Q4_K_M",
+      "path": "models/gguf/Qwen3-0.6B-Q4_K_M.gguf",
+      "model_bytes": 396705472,
+      "threads": 4,
+      "prefill_tps": 62.94,
+      "decode_tps": 15.2,
+      "rss_mb": 674,
+      "wall_s": 7.24,
+      "samples": [
+        {
+          "n_prompt": 32,
+          "n_gen": 0,
+          "avg_ts": 62.941995,
+          "stddev_ts": 2.205253
+        },
+        {
+          "n_prompt": 0,
+          "n_gen": 16,
+          "avg_ts": 15.197664,
+          "stddev_ts": 0.241196
+        }
+      ],
+      "measured_at": "2026-12-12T20:52:41.221466+00:00",
+      "loadavg": 1.77978515625,
+      "loaded": true,
+      "confidence": "measured",
+      "reason": null,
+      "protocol": {
+        "prompt_tokens": 32,
+        "gen_tokens": 64,
+        "reps": 3,
+        "warmup": 1
+      }
+    },
+    {
+      "model_id": "gguf-qwen3-1.7b-q4_k_m",
+      "engine": "llamacpp",
+      "quant": "Q4_K_M",
+      "path": "models/gguf/Qwen3-1.7B-Q4_K_M.gguf",
+      "model_bytes": 1107409472,
+      "threads": 2,
+      "prefill_tps": 13.02,
+      "decode_tps": 4.66,
+      "rss_mb": 1787,
+      "wall_s": 27.75,
+      "samples": [
+        {
+          "n_prompt": 32,
+          "n_gen": 0,
+          "avg_ts": 13.021595,
+          "stddev_ts": 1.104255
+        },
+        {
+          "n_prompt": 0,
+          "n_gen": 16,
+          "avg_ts": 4.660695,
+          "stddev_ts": 0.048452
+        }
+      ],
+      "measured_at": "2026-12-12T20:53:10.971062+00:00",
+      "loadavg": 1.81494140625,
+      "loaded": true,
+      "confidence": "measured",
+      "reason": null,
+      "protocol": {
+        "prompt_tokens": 32,
+        "gen_tokens": 64,
+        "reps": 3,
+        "warmup": 1
+      }
+    },
+    {
+      "model_id": "gguf-qwen3-1.7b-q4_k_m",
+      "engine": "llamacpp",
+      "quant": "Q4_K_M",
+      "path": "models/gguf/Qwen3-1.7B-Q4_K_M.gguf",
+      "model_bytes": 1107409472,
+      "threads": 4,
+      "prefill_tps": 21.97,
+      "decode_tps": 4.71,
+      "rss_mb": 1788,
+      "wall_s": 19.88,
+      "samples": [
+        {
+          "n_prompt": 32,
+          "n_gen": 0,
+          "avg_ts": 21.972697,
+          "stddev_ts": 0.334617
+        },
+        {
+          "n_prompt": 0,
+          "n_gen": 16,
+          "avg_ts": 4.714324,
+          "stddev_ts": 0.533222
+        }
+      ],
+      "measured_at": "2026-12-12T20:53:32.849420+00:00",
+      "loadavg": 2.3916015625,
+      "loaded": true,
+      "confidence": "measured",
+      "reason": null,
+      "protocol": {
+        "prompt_tokens": 32,
+        "gen_tokens": 64,
+        "reps": 3,
+        "warmup": 1
+      }
+    },
+    {
+      "model_id": "gguf-smollm2-360m-q4_k_m",
+      "engine": "llamacpp",
+      "quant": "Q4_K_M",
+      "path": "models/gguf/SmolLM2-360M-Instruct-Q4_K_M.gguf",
+      "model_bytes": 270590560,
+      "threads": 2,
+      "prefill_tps": 35.69,
+      "decode_tps": 16.35,
+      "rss_mb": 324,
+      "wall_s": 7.6,
+      "samples": [
+        {
+          "n_prompt": 32,
+          "n_gen": 0,
+          "avg_ts": 35.687856,
+          "stddev_ts": 1.493528
+        },
+        {
+          "n_prompt": 0,
+          "n_gen": 16,
+          "avg_ts": 16.348306,
+          "stddev_ts": 0.907965
+        }
+      ],
+      "measured_at": "2026-12-12T20:53:42.450154+00:00",
+      "loadavg": 2.25732421875,
+      "loaded": true,
+      "confidence": "measured",
+      "reason": null,
+      "protocol": {
+        "prompt_tokens": 32,
+        "gen_tokens": 64,
+        "reps": 3,
+        "warmup": 1
+      }
+    },
+    {
+      "model_id": "gguf-smollm2-360m-q4_k_m",
+      "engine": "llamacpp",
+      "quant": "Q4_K_M",
+      "path": "models/gguf/SmolLM2-360M-Instruct-Q4_K_M.gguf",
+      "model_bytes": 270590560,
+      "threads": 4,
+      "prefill_tps": 50.75,
+      "decode_tps": 18.74,
+      "rss_mb": 324,
+      "wall_s": 5.61,
+      "samples": [
+        {
+          "n_prompt": 32,
+          "n_gen": 0,
+          "avg_ts": 50.752084,
+          "stddev_ts": 1.414235
+        },
+        {
+          "n_prompt": 0,
+          "n_gen": 16,
+          "avg_ts": 18.738912,
+          "stddev_ts": 1.196731
+        }
+      ],
+      "measured_at": "2026-12-12T20:53:50.063190+00:00",
+      "loadavg": 2.23046875,
+      "loaded": true,
+      "confidence": "measured",
+      "reason": null,
+      "protocol": {
+        "prompt_tokens": 32,
+        "gen_tokens": 64,
+        "reps": 3,
+        "warmup": 1
+      }
+    }
+  ]
+}

@@ -62,12 +62,6 @@ export function fmtHmsFromMinutes(minutes: number | null | undefined): string | 
   return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-/** Milliseconds elapsed -> stopwatch "H:MM:SS". */
-export function fmtHmsFromMs(ms: number | null | undefined): string | null {
-  if (ms == null || !Number.isFinite(ms) || ms < 0) return null;
-  return fmtHmsFromMinutes(ms / 60_000);
-}
-
 export function parseTime(value: string | null | undefined): number | null {
   if (!value) return null;
   const t = Date.parse(value);

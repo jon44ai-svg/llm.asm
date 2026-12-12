@@ -18,7 +18,7 @@ const DEFINITIONS: Definition[] = [
   {
     term: 'Wave',
     meaning:
-      'A dispatch round of workstreams. Wave 1 ran the first parallel batch (WS1–WS10); Wave 2 adds WS11–WS14 once Wave 1 freezes land. A row belongs to a wave when its phase/phase_class/note says so.',
+      'A dispatch round of workstreams, badged from the synced workstreams map (not row text): Wave 1 = disjoint first batch (kernel freeze WS1 + bench/docs/probes, no shared hot-file edits); Wave 2-prep→impl = prep ran in parallel, implementation unlocked after the WS1 v3 freeze; Wave 2-probe = decision deliverable ratified after the freeze; Wave 3 = WS11–WS14.',
   },
   {
     term: 'Phase class',
@@ -28,7 +28,7 @@ const DEFINITIONS: Definition[] = [
   {
     term: 'p50 / p90',
     meaning:
-      'Forecast quantiles in minutes: p50 is the median expected remaining time, p90 the cautious upper bound (90% of runs finish inside it). A run inside p50 beat the median; outside p90 it overran badly.',
+      'Forecast quantiles in minutes: p50 is the median expected remaining time, p90 the cautious upper bound (90% of runs finish inside it). Bayesian predictive: p90 = E × exp(μ_post + 1.28×sqrt(σ² + σ₀²/(n+1))), where E is p50 remaining, μ_post/σ² the pooled posterior (see below), σ₀ the class prior spread, and n the pooled actuals count — each card shows “Bayes ×factor (mu=…, var=…, n=…)” so the math is auditable, never a bare number. Priors: kernel (μ₀=0.35, σ₀=0.55), bench (0.20, 0.50), probe/docs/prep (0.15, 0.45); posterior μ_post = (n·m/σ² + μ₀/σ₀²)/(n/σ² + 1/σ₀²) from log-errors log(actual/p50) pooled within phase class, program-wide when a class has <2 actuals; σ² floored 0.04, capped 0.64. Raw latest-row p50/p90 are shown on cards only as secondary text.',
   },
   {
     term: 'done_frac',
@@ -38,7 +38,7 @@ const DEFINITIONS: Definition[] = [
   {
     term: 'Run time / stopwatch',
     meaning:
-      'Active time only: the sum of delegate-reported durations per launch (agent-runs.json). Wall-clock spans include offline gaps (crashes, waiting on the coordinator) and are shown separately as “offline excluded”; when wall/offline were not recorded they render as n/r.',
+      'Active time only: canonical agent-runs.json active_min (sum of delegate-reported durations per launch). estimates elapsed_min is legacy per-row only and never drives the stopwatch. Wall-clock spans include offline gaps (crashes, waiting on the coordinator) and are shown separately as “offline excluded”; when wall/offline were not recorded they render as n/r. The live ticker adds only now − started_at for running agents with a recorded start (labelled “active + live”); without started_at it is inert.',
   },
   {
     term: 'Tokens & prices',
@@ -48,7 +48,7 @@ const DEFINITIONS: Definition[] = [
   {
     term: 'done',
     meaning:
-      'A workstream is done only when an estimates row of kind "actual" carries a non-null actual_min — a measured finish, not an agent’s say-so. Checkpoints with done_frac 1.0 alone do not count.',
+      'A workstream is done only when an estimates row of kind "actual" carries a non-null actual_min — a measured finish, not an agent’s say-so (checkpoints with done_frac 1.0 alone do not count; lesson rows never un-done it). Done workstreams show 0 min remaining and 100% regardless of any later lesson row.',
   },
   {
     term: 'est_error / error_cause',
@@ -181,6 +181,13 @@ export function DefinitionsTab(): ReactNode {
       <Card withBorder padding="md" radius="md">
         <DefinitionTable title="Workstreams (WS1–WS14)" rows={WS_DEFINITIONS} />
       </Card>
+
+      <Text size="sm" c="dimmed">
+        Protocol: <code>docs/cpu-inference/progress/dashboard-format.md</code> · Setbacks:{' '}
+        <code>docs/cpu-inference/setbacks-log.md</code>. Numbers come from the synced JSON
+        record files; workstream scope definitions above and the wave map are app constants
+        (the wave map is emitted into generated data by sync, where noted).
+      </Text>
     </Stack>
   );
 }

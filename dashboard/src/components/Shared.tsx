@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Badge, Box, Card, Group, Progress, Stack, Text, Tooltip } from '@mantine/core';
-import type { AgentTokens, EstimateRow } from '../data/types';
+import type { AgentTokens, EstimateRow, WsMeta } from '../data/types';
 import { fmtCompact, fmtMinutes, fmtTimestamp } from '../lib/format';
 
 /** "n/r" (not recorded) marker — used everywhere a value is missing. */
@@ -40,22 +40,31 @@ export function Stat({
   );
 }
 
-/** Token split (input/output/cache) — only renders when data exists. */
+/**
+ * Token split composition (input/output/cache). Null segments render as an
+ * explicit "n/r" segment (grey, full row height), never as zero-width silence:
+ * an unrecorded split must not read as a measured 0.
+ */
 export function TokenBar({ tokens }: { tokens: AgentTokens | undefined }): ReactNode {
   if (!tokens) return null;
-  const input = tokens.input_tokens ?? 0;
-  const output = tokens.output_tokens ?? 0;
-  const cache = (tokens.cache_read_tokens ?? 0) + (tokens.cache_write_tokens ?? 0);
-  const total = input + output + cache;
-  if (total <= 0) return null;
+  const input = tokens.input_tokens ?? null;
+  const output = tokens.output_tokens ?? null;
+  const cacheKnown =
+    tokens.cache_read_tokens != null || tokens.cache_write_tokens != null
+      ? (tokens.cache_read_tokens ?? 0) + (tokens.cache_write_tokens ?? 0)
+      : null;
+  const knownTotal = (input ?? 0) + (output ?? 0) + (cacheKnown ?? 0);
 
-  const seg = (value: number, color: string, key: string): ReactNode => (
+  const seg = (value: number | null, color: string, key: string): ReactNode => (
     <Box
       key={key}
       style={{
-        flex: `${Math.max(value, 0.0001)} 1 0%`,
+        flex: value != null && knownTotal > 0 ? `${value} 1 0%` : '1 1 0%',
         height: '100%',
-        background: `var(--mantine-color-${color}-6)`,
+        background:
+          value != null
+            ? `var(--mantine-color-${color}-6)`
+            : 'var(--mantine-color-default-border)',
       }}
     />
   );
@@ -65,14 +74,20 @@ export function TokenBar({ tokens }: { tokens: AgentTokens | undefined }): React
       <Box style={{ display: 'flex', height: 8, borderRadius: 4, overflow: 'hidden' }}>
         {seg(input, 'blue', 'in')}
         {seg(output, 'teal', 'out')}
-        {seg(cache, 'grape', 'cache')}
+        {seg(cacheKnown, 'grape', 'cache')}
       </Box>
       <Group gap="md" wrap="wrap">
-        <LegendDot color="blue" label={`in ${fmtCompact(tokens.input_tokens) ?? 'n/r'}`} />
-        <LegendDot color="teal" label={`out ${fmtCompact(tokens.output_tokens) ?? 'n/r'}`} />
+        <LegendDot
+          color="blue"
+          label={`in ${fmtCompact(tokens.input_tokens) ?? 'n/r'}`}
+        />
+        <LegendDot
+          color="teal"
+          label={`out ${fmtCompact(tokens.output_tokens) ?? 'n/r'}`}
+        />
         <LegendDot
           color="grape"
-          label={`cache ${fmtCompact(cache > 0 ? cache : null) ?? 'n/r'}`}
+          label={`cache ${fmtCompact(cacheKnown) ?? 'n/r'}`}
         />
       </Group>
     </Stack>
@@ -127,34 +142,53 @@ export function DecodeBar({
 export interface WsSummary {
   ws: string;
   rows: EstimateRow[];
+  /** Latest NON-lesson row carrying estimate fields (fallback: latest row). */
   latest: EstimateRow;
+  /** Latest row overall, for metadata (title/blocker/note/timestamps). */
+  lastRow: EstimateRow;
   isDone: boolean;
+  /** Bayes-predictive remaining p90 in minutes; 0 when done, null when unknowable. */
+  p90Remaining: number | null;
+  meta: WsMeta | null;
 }
 
-function waveOf(row: EstimateRow): string | null {
-  if (row.phase) {
-    const text = `${row.phase} ${row.phase_class ?? ''} ${row.note ?? ''}`.toLowerCase();
-    if (text.includes('wave 2') || text.includes('wave2')) return 'Wave 2';
-    if (text.includes('wave 1') || text.includes('wave1')) return 'Wave 1';
-  }
-  return null;
+function finiteOrNull(value: number | null): number | null {
+  return value != null && Number.isFinite(value) ? value : null;
 }
 
-function bayesOf(row: EstimateRow): number | null {
-  const v = row.bayes_factor;
-  return typeof v === 'number' && Number.isFinite(v) ? v : null;
-}
-
-/** One workstream card driven by its latest estimate row. */
+/** One workstream card. Remaining times follow the Python semantics: done
+ *  workstreams show 0 remaining (never a lesson row's raw estimates), and the
+ *  headline p90 is the Bayesian predictive value when sync emitted one. */
 export function WsCard({ summary }: { summary: WsSummary }): ReactNode {
-  const latest = summary.latest;
-  const doneFrac = latest.done_frac;
-  const pct =
-    doneFrac != null && Number.isFinite(doneFrac)
+  const { ws, latest, lastRow, isDone, p90Remaining, meta } = summary;
+  const elapsedMax = summary.rows.reduce(
+    (max, r) => Math.max(max, finiteOrNull(r.elapsed_min) ?? 0),
+    0,
+  );
+
+  const doneFrac = finiteOrNull(latest.done_frac);
+  const pct: number | null = isDone
+    ? 100
+    : doneFrac != null
       ? Math.max(0, Math.min(100, doneFrac * 100))
       : null;
-  const wave = waveOf(latest);
-  const bayes = bayesOf(latest);
+
+  const rawP50 = finiteOrNull(latest.est_min_p50);
+  const rawP90 = finiteOrNull(latest.est_min_p90);
+  const p50Remaining: number | null = isDone
+    ? 0
+    : rawP50 != null
+      ? Math.max(0, rawP50 - elapsedMax)
+      : null;
+  const bayes = meta?.bayes ?? null;
+
+  const title = meta?.title ?? lastRow.phase ?? 'phase n/r';
+  const subline = [
+    meta?.status ?? null,
+    latest.phase_class ?? lastRow.phase_class ?? null,
+  ]
+    .filter((part): part is string => part != null && part !== '')
+    .join(' · ');
 
   return (
     <Card withBorder padding="md" radius="md">
@@ -163,14 +197,14 @@ export function WsCard({ summary }: { summary: WsSummary }): ReactNode {
           <Stack gap={2}>
             <Group gap="xs" wrap="wrap">
               <Text fw={700} tt="uppercase">
-                {summary.ws}
+                {ws} · {title}
               </Text>
-              {wave ? (
+              {meta?.wave ? (
                 <Badge size="sm" variant="light" color="grape">
-                  {wave}
+                  Wave {meta.wave}
                 </Badge>
               ) : null}
-              {summary.isDone ? (
+              {isDone ? (
                 <Badge size="sm" color="teal">
                   done
                 </Badge>
@@ -180,10 +214,11 @@ export function WsCard({ summary }: { summary: WsSummary }): ReactNode {
                 </Badge>
               )}
             </Group>
-            <Text size="sm" c="dimmed">
-              {latest.phase ?? 'n/r'}
-              {latest.phase_class ? ` · ${latest.phase_class}` : ''}
-            </Text>
+            {subline ? (
+              <Text size="sm" c="dimmed">
+                {subline}
+              </Text>
+            ) : null}
           </Stack>
         </Group>
 
@@ -209,7 +244,7 @@ export function WsCard({ summary }: { summary: WsSummary }): ReactNode {
                 style={{
                   width: `${pct}%`,
                   height: '100%',
-                  background: summary.isDone
+                  background: isDone
                     ? 'var(--mantine-color-teal-6)'
                     : 'var(--mantine-color-blue-6)',
                 }}
@@ -223,30 +258,40 @@ export function WsCard({ summary }: { summary: WsSummary }): ReactNode {
 
         <Group gap="lg" wrap="wrap">
           <Stat label="p50 remaining">
-            {fmtMinutes(latest.est_min_p50) ?? <Nr />}
+            {p50Remaining != null ? (fmtMinutes(p50Remaining) ?? '0.0m') : <Nr />}
           </Stat>
-          <Stat label="p90 remaining">
-            {fmtMinutes(latest.est_min_p90) ?? <Nr />}
+          <Stat label="p90 remaining (Bayes)">
+            {p90Remaining != null ? (fmtMinutes(p90Remaining) ?? '0.0m') : <Nr />}
           </Stat>
-          {bayes != null ? (
-            <Stat label="bayesian factor">×{bayes.toFixed(2)}</Stat>
-          ) : null}
         </Group>
 
         <Stack gap={2}>
-          <Text size="xs" c="dimmed">
-            started {fmtTimestamp(latest.started_at) ?? <Nr />} · updated{' '}
-            {fmtTimestamp(latest.ts) ?? <Nr />}
-          </Text>
-          {latest.blocker ? (
-            <Text size="xs" c="orange">
-              blocker: {latest.blocker}
+          {bayes ? (
+            <Text size="xs" c="dimmed">
+              Bayes ×{bayes.factor.toFixed(2)} (mu={bayes.mu.toFixed(2)}, var=
+              {bayes.var.toFixed(2)}, n={bayes.n})
             </Text>
           ) : null}
-          {latest.note ? (
-            <Tooltip label={latest.note} multiline maw={420} withArrow>
+          <Text size="xs" c="dimmed">
+            raw p50 {rawP50 != null ? (fmtMinutes(rawP50) ?? <Nr />) : <Nr />} · raw p90{' '}
+            {rawP90 != null ? (fmtMinutes(rawP90) ?? <Nr />) : <Nr />}
+          </Text>
+        </Stack>
+
+        <Stack gap={2}>
+          <Text size="xs" c="dimmed">
+            started {fmtTimestamp(lastRow.started_at) ?? <Nr />} · updated{' '}
+            {fmtTimestamp(lastRow.ts) ?? <Nr />}
+          </Text>
+          {lastRow.blocker ? (
+            <Text size="xs" c="orange">
+              blocker: {lastRow.blocker}
+            </Text>
+          ) : null}
+          {lastRow.note ? (
+            <Tooltip label={lastRow.note} multiline maw={420} withArrow>
               <Text size="xs" c="dimmed" lineClamp={2}>
-                {latest.note}
+                {lastRow.note}
               </Text>
             </Tooltip>
           ) : null}

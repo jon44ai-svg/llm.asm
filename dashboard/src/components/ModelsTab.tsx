@@ -28,7 +28,8 @@ function statusColor(status: string | null): string {
 }
 
 function isSupported(model: ModelEntry): boolean {
-  return (model.status ?? '').toLowerCase().includes('supported');
+  const status = (model.status ?? '').toLowerCase();
+  return status === 'supported' || status === 'supported-in-worktree';
 }
 
 function ModelCard({ model }: { model: ModelEntry }): ReactNode {

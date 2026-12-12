@@ -179,7 +179,11 @@ export function App(): ReactNode {
         <Container size="lg">
           <Tabs value={activeTab} onChange={handleTabChange} keepMounted={false}>
             <Tabs.Panel value="overview" pt="md">
-              <OverviewTab estimates={DATA.estimates} tokens={DATA.tokens.agents} />
+              <OverviewTab
+                estimates={DATA.estimates}
+                workstreams={DATA.workstreams}
+                tokens={DATA.tokens.agents}
+              />
             </Tabs.Panel>
             <Tabs.Panel value="models" pt="md">
               <ModelsTab models={DATA.models} />

@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "sync": "node scripts/sync-data.mjs",
+    "typecheck": "tsc --noEmit",
     "dev": "pnpm sync && vite",
     "build": "pnpm sync && vite build",
     "preview": "vite preview"

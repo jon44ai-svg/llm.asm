@@ -23,7 +23,12 @@ import {
 import { Nr, TokenBar } from './Shared';
 import { useNow } from '../lib/useNow';
 
-/** Live elapsed value for a running agent, or null when no start is recorded. */
+/**
+ * Live tick for a running agent, or null when inert (not running, or no
+ * started_at recorded). `active_min` is the canonical recorded run time; the
+ * ticker adds ONLY (now − started_at) minutes since that recorded start — it
+ * never re-derives time from estimates.elapsed_min (legacy per-row field).
+ */
 function liveElapsedMin(run: AgentRun, nowMs: number): number | null {
   if (run.status !== 'running') return null;
   const start = parseTime(run.started_at);
@@ -94,7 +99,7 @@ function AgentCard({
               </Text>
             </Group>
             <Text size="xs" c="dimmed">
-              active (offline excluded)
+              {liveMin != null ? 'active + live (offline excluded)' : 'active (offline excluded)'}
             </Text>
           </Stack>
         </Group>
@@ -102,8 +107,8 @@ function AgentCard({
         {isRunning ? (
           <Text size="xs" c="dimmed">
             {liveMin != null
-              ? `ticking from recorded start · active ${fmtMinutes(run.active_min) ?? 'n/r'} + elapsed`
-              : 'running — no start timestamp recorded, showing recorded active time'}
+              ? `active + live · recorded active ${fmtMinutes(run.active_min) ?? 'n/r'} + (now − started_at)`
+              : 'running — no start timestamp recorded, showing recorded active time (inert)'}
           </Text>
         ) : null}
 
@@ -205,9 +210,12 @@ export function AgentsTab({
       <Stack gap={4}>
         <Title order={3}>Agents — stopwatch</Title>
         <Text size="sm" c="dimmed">
-          The timer shows <Text span fw={600} inherit>active</Text> time only (sum of
-          delegate-reported durations); offline wall-clock gaps are never counted. A live
-          ticker runs for agents marked <code>running</code> with a recorded start time.
+          The timer shows <Text span fw={600} inherit>active</Text> time only (canonical{' '}
+          <code>agent-runs.json</code> <code>active_min</code>; estimates{' '}
+          <code>elapsed_min</code> is legacy per-row only); offline wall-clock gaps are never
+          counted. A live ticker adds only <code>now − started_at</code> for agents marked{' '}
+          <code>running</code> with a recorded start time — labelled “active + live”; with no{' '}
+          <code>started_at</code> it is inert.
         </Text>
         {method ? (
           <Text size="xs" c="dimmed">

@@ -2,7 +2,11 @@
   "schema": 1,
   "generated_at": "2026-12-12T21:45:00Z",
   "criteria": "Runnable by llmasm today, or exportable in <10 min via scripts/export_gguf.py --requantize-q4k; artifact <= 2 GB; fits 6 GiB RAM at 2048 ctx. Ordered by expected usefulness on a 4-core host.",
-  "host": {"cpu": "4 physical cores, AVX2+FMA", "ram_gib": 6, "ctx_compared": 2048},
+  "host": {
+    "cpu": "4 physical cores, AVX2+FMA",
+    "ram_gib": 6,
+    "ctx_compared": 2048
+  },
   "method": {
     "params": "from published model size (0.6B/1.7B/0.36B); not re-derived from tensors",
     "kv_cache_formula": "2 * n_layers * n_kv_heads * head_dim * ctx * 2 bytes (fp16 KV) at ctx=2048",
@@ -23,14 +27,55 @@
       "quant_match": true,
       "llmasm_artifact": "models/qwen3-0.6b-q8_0.asmbin",
       "llamacpp_gguf": "models/gguf/Qwen3-0.6B-Q8_0.gguf",
-      "sizes": {"asmbin_bytes": 643469504, "gguf_bytes": 639447744},
+      "sizes": {
+        "asmbin_bytes": 643469504,
+        "gguf_bytes": 639447744
+      },
       "layers": 28,
-      "dims": {"dim": 1024, "hidden": 3072, "heads": 16, "kv_heads": 8, "head_dim": 128, "vocab": 151936},
-      "stats": {"bytes_per_param": 1.07, "quant_bits_effective": 8.6},
+      "dims": {
+        "dim": 1024,
+        "hidden": 3072,
+        "heads": 16,
+        "kv_heads": 8,
+        "head_dim": 128,
+        "vocab": 151936
+      },
+      "stats": {
+        "bytes_per_param": 1.07,
+        "quant_bits_effective": 8.6
+      },
       "est_rss_mb": 1048.7,
-      "runnable": {"llmasm": true, "llamacpp": true, "reasons": ["both artifacts local"]},
-      "measurement": {"llmasm": null, "llamacpp": null},
-      "verdict_hint": "Only fully quant-matched pair with both artifacts already local — the cleanest head-to-head."
+      "runnable": {
+        "llmasm": true,
+        "llamacpp": true,
+        "reasons": [
+          "both artifacts local"
+        ]
+      },
+      "measurement": {
+        "llmasm": {
+          "prefill_tps": 45.1,
+          "decode_tps": 32.15,
+          "threads": 4,
+          "quant": "Q8_0",
+          "measured_at": "2026-12-12T20:34:12.700650+00:00",
+          "loadavg": 0.9873046875,
+          "confidence": "measured",
+          "rss_mb": 630
+        },
+        "llamacpp": {
+          "prefill_tps": 43.35,
+          "decode_tps": 9.24,
+          "threads": 4,
+          "quant": "Q8_0",
+          "measured_at": "2026-12-12T20:52:14.702103+00:00",
+          "loadavg": 1.423828125,
+          "confidence": "measured",
+          "rss_mb": 701,
+          "pp_note": "llama-bench -p 32 synthetic tokens; llmasm prefill = 32-token text prompt"
+        }
+      },
+      "verdict_hint": "Only fully quant-matched pair with both artifacts already local \u2014 the cleanest head-to-head."
     },
     {
       "rank": 2,
@@ -44,13 +89,54 @@
       "quant_match": "near",
       "llmasm_artifact": "models/qwen3-0.6b-q4k.asmbin",
       "llamacpp_gguf": "models/gguf/Qwen3-0.6B-Q4_K_M.gguf",
-      "sizes": {"asmbin_bytes": 345477376, "gguf_bytes": 396705472},
+      "sizes": {
+        "asmbin_bytes": 345477376,
+        "gguf_bytes": 396705472
+      },
       "layers": 28,
-      "dims": {"dim": 1024, "hidden": 3072, "heads": 16, "kv_heads": 8, "head_dim": 128, "vocab": 151936},
-      "stats": {"bytes_per_param": 0.58, "quant_bits_effective": 4.6},
+      "dims": {
+        "dim": 1024,
+        "hidden": 3072,
+        "heads": 16,
+        "kv_heads": 8,
+        "head_dim": 128,
+        "vocab": 151936
+      },
+      "stats": {
+        "bytes_per_param": 0.58,
+        "quant_bits_effective": 4.6
+      },
       "est_rss_mb": 764.5,
-      "runnable": {"llmasm": true, "llamacpp": true, "reasons": ["near-matched quants; llmasm artifact is homogeneous Q4_K, GGUF is mixed Q4_K/Q6_K"]},
-      "measurement": {"llmasm": null, "llamacpp": null},
+      "runnable": {
+        "llmasm": true,
+        "llamacpp": true,
+        "reasons": [
+          "near-matched quants; llmasm artifact is homogeneous Q4_K, GGUF is mixed Q4_K/Q6_K"
+        ]
+      },
+      "measurement": {
+        "llmasm": {
+          "prefill_tps": 12.6,
+          "decode_tps": 10.3,
+          "threads": 4,
+          "quant": "Q4_K",
+          "measured_at": "2026-12-12T20:35:32.356713+00:00",
+          "loadavg": 2.7099609375,
+          "confidence": "measured",
+          "rss_mb": 352
+        },
+        "llamacpp": {
+          "prefill_tps": 62.94,
+          "decode_tps": 15.2,
+          "threads": 4,
+          "quant": "Q4_K_M",
+          "measured_at": "2026-12-12T20:52:41.221466+00:00",
+          "loadavg": 1.77978515625,
+          "confidence": "measured",
+          "rss_mb": 674,
+          "pp_note": "llama-bench -p 32 synthetic tokens; llmasm prefill = 32-token text prompt"
+        }
+      },
       "verdict_hint": "Compares the 4-bit regime; llmasm cannot load the mixed GGUF as-is (v3 homogeneity gate), so the two sides differ slightly."
     },
     {
@@ -65,13 +151,44 @@
       "quant_match": null,
       "llmasm_artifact": "models/qwen3-1.7b-q8_0.asmbin",
       "llamacpp_gguf": null,
-      "sizes": {"asmbin_bytes": 1838448832, "gguf_bytes": null},
+      "sizes": {
+        "asmbin_bytes": 1838448832,
+        "gguf_bytes": null
+      },
       "layers": 28,
-      "dims": {"dim": 2048, "hidden": 6144, "heads": 16, "kv_heads": 8, "head_dim": 128, "vocab": 151936},
-      "stats": {"bytes_per_param": 1.08, "quant_bits_effective": 8.7},
+      "dims": {
+        "dim": 2048,
+        "hidden": 6144,
+        "heads": 16,
+        "kv_heads": 8,
+        "head_dim": 128,
+        "vocab": 151936
+      },
+      "stats": {
+        "bytes_per_param": 1.08,
+        "quant_bits_effective": 8.7
+      },
       "est_rss_mb": 2188.3,
-      "runnable": {"llmasm": true, "llamacpp": false, "reasons": ["no Q8_0 GGUF local; only Q4_K_M exists"]},
-      "measurement": {"llmasm": null, "llamacpp": null},
+      "runnable": {
+        "llmasm": true,
+        "llamacpp": false,
+        "reasons": [
+          "no Q8_0 GGUF local; only Q4_K_M exists"
+        ]
+      },
+      "measurement": {
+        "llmasm": {
+          "prefill_tps": 10.2,
+          "decode_tps": 8.62,
+          "threads": 4,
+          "quant": "Q8_0",
+          "measured_at": "2026-12-12T20:36:59.956271+00:00",
+          "loadavg": 3.35546875,
+          "confidence": "measured",
+          "rss_mb": 1773
+        },
+        "llamacpp": null
+      },
       "verdict_hint": "Largest model that still fits comfortably; llama.cpp side needs a Q8_0 GGUF built from models/qwen3-1.7b-bf16."
     },
     {
@@ -86,13 +203,54 @@
       "quant_match": false,
       "llmasm_artifact": "~/.commandcode/worktrees/llm.asm/ws4-noqk/models/smolLM2-360m-q8_0.asmbin",
       "llamacpp_gguf": "models/gguf/SmolLM2-360M-Instruct-Q4_K_M.gguf",
-      "sizes": {"asmbin_bytes": 393537280, "gguf_bytes": 271581184},
+      "sizes": {
+        "asmbin_bytes": 393537280,
+        "gguf_bytes": 271581184
+      },
       "layers": 32,
-      "dims": {"dim": 960, "hidden": 2560, "heads": 15, "kv_heads": 5, "head_dim": 64, "vocab": 49152},
-      "stats": {"bytes_per_param": 1.09, "quant_bits_effective": 8.7},
+      "dims": {
+        "dim": 960,
+        "hidden": 2560,
+        "heads": 15,
+        "kv_heads": 5,
+        "head_dim": 64,
+        "vocab": 49152
+      },
+      "stats": {
+        "bytes_per_param": 1.09,
+        "quant_bits_effective": 8.7
+      },
       "est_rss_mb": 659.3,
-      "runnable": {"llmasm": true, "llamacpp": true, "reasons": ["Q8_0 vs Q4_K_M — NOT quant-matched; dim 960 blocks llmasm's v3 packed path so llmasm must stay Q8_0"]},
-      "measurement": {"llmasm": null, "llamacpp": null},
+      "runnable": {
+        "llmasm": true,
+        "llamacpp": true,
+        "reasons": [
+          "Q8_0 vs Q4_K_M \u2014 NOT quant-matched; dim 960 blocks llmasm's v3 packed path so llmasm must stay Q8_0"
+        ]
+      },
+      "measurement": {
+        "llmasm": {
+          "prefill_tps": 47.12,
+          "decode_tps": 39.69,
+          "threads": 4,
+          "quant": "Q8_0",
+          "measured_at": "2026-12-12T20:37:20.013899+00:00",
+          "loadavg": 3.150390625,
+          "confidence": "measured",
+          "rss_mb": 380
+        },
+        "llamacpp": {
+          "prefill_tps": 50.75,
+          "decode_tps": 18.74,
+          "threads": 4,
+          "quant": "Q4_K_M",
+          "measured_at": "2026-12-12T20:53:50.063190+00:00",
+          "loadavg": 2.23046875,
+          "confidence": "measured",
+          "rss_mb": 324,
+          "pp_note": "cross-quant pair (Q8_0 vs Q4_K_M); llama-bench -p 32 synthetic tokens"
+        }
+      },
       "verdict_hint": "Smallest/fastest model; comparison is cross-quant, so read it as an upper bound for llama.cpp speed, not a fair engine delta."
     },
     {
@@ -107,28 +265,95 @@
       "quant_match": "near",
       "llmasm_artifact": "models/qwen3-1.7b-q4k.asmbin (TO EXPORT)",
       "llamacpp_gguf": "models/gguf/Qwen3-1.7B-Q4_K_M.gguf",
-      "sizes": {"asmbin_bytes": null, "gguf_bytes": 1181116006},
+      "sizes": {
+        "asmbin_bytes": null,
+        "gguf_bytes": 1181116006
+      },
       "layers": 28,
-      "dims": {"dim": 2048, "hidden": 6144, "heads": 16, "kv_heads": 8, "head_dim": 128, "vocab": 151936},
-      "stats": {"bytes_per_param": null, "quant_bits_effective": null},
+      "dims": {
+        "dim": 2048,
+        "hidden": 6144,
+        "heads": 16,
+        "kv_heads": 8,
+        "head_dim": 128,
+        "vocab": 151936
+      },
+      "stats": {
+        "bytes_per_param": null,
+        "quant_bits_effective": null
+      },
       "est_rss_mb": 1561.4,
-      "runnable": {"llmasm": "export needed", "llamacpp": true, "reasons": ["llmasm needs --requantize-q4k export (~1-2 min from the local GGUF)"]},
-      "measurement": {"llmasm": null, "llamacpp": null},
+      "runnable": {
+        "llmasm": "export needed",
+        "llamacpp": true,
+        "reasons": [
+          "llmasm needs --requantize-q4k export (~1-2 min from the local GGUF)"
+        ]
+      },
+      "measurement": {
+        "llmasm": {
+          "prefill_tps": 4.06,
+          "decode_tps": 3.3,
+          "threads": 4,
+          "quant": "Q4_K",
+          "measured_at": "2026-12-12T20:41:01.619286+00:00",
+          "loadavg": 3.74462890625,
+          "confidence": "measured",
+          "rss_mb": 952
+        },
+        "llamacpp": {
+          "prefill_tps": 21.97,
+          "decode_tps": 4.71,
+          "threads": 4,
+          "quant": "Q4_K_M",
+          "measured_at": "2026-12-12T20:53:32.849420+00:00",
+          "loadavg": 2.3916015625,
+          "confidence": "measured",
+          "rss_mb": 1788,
+          "pp_note": "llama-bench -p 32 synthetic tokens; llmasm prefill = 32-token text prompt"
+        }
+      },
       "verdict_hint": "The 4-bit 1.7B point; export first, then compare at equal-ish quant."
     }
   ],
   "near_miss": [
-    {"id": "lfm2-350m", "gguf": "models/gguf/LFM2-350M-Q4_K_M.gguf", "why": "arch lfm2 has no llmasm kernel path (hybrid short-conv blocks)"},
-    {"id": "lfm2.5-350m", "gguf": "models/gguf/LFM2.5-350M-Q4_K_M.gguf", "why": "same arch family as LFM2"},
-    {"id": "gemma-3-270m", "gguf": "models/gguf/gemma-3-270m-it-Q4_K_M.gguf", "why": "arch gemma3: sliding-window attention + dual norms"},
-    {"id": "minicpm5-1b", "gguf": "models/gguf/MiniCPM5-1B-Q4_K_M.gguf", "why": "arch not implemented"},
-    {"id": "qwen3.5-0.8b", "gguf": "models/gguf/Qwen3.5-0.8B-Q4_K_M.gguf", "why": "arch qwen3.5 not implemented; no exporter path"}
+    {
+      "id": "lfm2-350m",
+      "gguf": "models/gguf/LFM2-350M-Q4_K_M.gguf",
+      "why": "arch lfm2 has no llmasm kernel path (hybrid short-conv blocks)"
+    },
+    {
+      "id": "lfm2.5-350m",
+      "gguf": "models/gguf/LFM2.5-350M-Q4_K_M.gguf",
+      "why": "same arch family as LFM2"
+    },
+    {
+      "id": "gemma-3-270m",
+      "gguf": "models/gguf/gemma-3-270m-it-Q4_K_M.gguf",
+      "why": "arch gemma3: sliding-window attention + dual norms"
+    },
+    {
+      "id": "minicpm5-1b",
+      "gguf": "models/gguf/MiniCPM5-1B-Q4_K_M.gguf",
+      "why": "arch not implemented"
+    },
+    {
+      "id": "qwen3.5-0.8b",
+      "gguf": "models/gguf/Qwen3.5-0.8B-Q4_K_M.gguf",
+      "why": "arch qwen3.5 not implemented; no exporter path"
+    }
   ],
   "gaps": [
     "llama.cpp binary absent on host; coordinator must fetch a prebuilt release into build/llamacpp/",
     "Qwen3-1.7B Q8_0 GGUF absent (convert from models/qwen3-1.7b-bf16 or accept the quant mismatch)",
-    "SmolLM2 Q8_0 GGUF absent (only Q4_K_M local) — pair stays cross-quant",
+    "SmolLM2 Q8_0 GGUF absent (only Q4_K_M local) \u2014 pair stays cross-quant",
     "llmasm Qwen3-1.7B Q4_K artifact not exported yet",
     "llamasm and llama-bench tokenize/count differently: llama-bench -p N uses synthetic tokens, llmasm uses a real 32-token text prompt"
+  ],
+  "confounds": [
+    "Prefill tokenization differs: llama-bench counts -p 32 synthetic prompt tokens; llmasm counts a real 32-token English prompt. Decode tok/s (-n 64 vs -n 16) is the cleaner comparison.",
+    "Rank 4 (SmolLM2) is cross-quant (Q8_0 vs Q4_K_M) \u2014 read as an upper bound for llama.cpp, not a fair engine delta.",
+    "Rank 3 has no llama.cpp row (no Q8_0 GGUF built).",
+    "loadavg recorded per run; any loaded runs are labelled in bench-*.json, not hidden."
   ]
 }

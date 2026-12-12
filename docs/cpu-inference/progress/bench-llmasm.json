@@ -1,0 +1,444 @@
+{
+  "schema": 1,
+  "generated_at": "2026-12-12T20:41:01.619315+00:00",
+  "protocol": {
+    "warmup_runs": 1,
+    "measured_reps": 3,
+    "statistic": "median",
+    "gate": "loadavg<0.5 preferred, else labelled loaded",
+    "prompt": "fixed 32-token prompt, greedy, -n 64 decode",
+    "noise": "never run two benchmarks concurrently (mkdir lock)"
+  },
+  "runs": [
+    {
+      "model_id": "qwen3-0.6b-q8_0",
+      "engine": "llmasm",
+      "quant": "Q8_0",
+      "path": "models/qwen3-0.6b-q8_0.asmbin",
+      "model_bytes": 643469504,
+      "threads": 2,
+      "prefill_tps": 34.64,
+      "decode_tps": 26.14,
+      "rss_mb": 630,
+      "wall_s": 7.51,
+      "samples": [
+        {
+          "prefill_tps": 35.52,
+          "decode_tps": 26.39,
+          "wall_s": 2.47,
+          "rss_mb": 630
+        },
+        {
+          "prefill_tps": 34.41,
+          "decode_tps": 26.14,
+          "wall_s": 2.52,
+          "rss_mb": 630
+        },
+        {
+          "prefill_tps": 34.64,
+          "decode_tps": 25.87,
+          "wall_s": 2.52,
+          "rss_mb": 630
+        }
+      ],
+      "measured_at": "2026-12-12T20:34:02.869096+00:00",
+      "loadavg": 0.7880859375,
+      "loaded": true,
+      "confidence": "measured",
+      "reason": null,
+      "protocol": {
+        "prompt_tokens": 32,
+        "gen_tokens": 64,
+        "reps": 3,
+        "warmup": 1
+      }
+    },
+    {
+      "model_id": "qwen3-0.6b-q8_0",
+      "engine": "llmasm",
+      "quant": "Q8_0",
+      "path": "models/qwen3-0.6b-q8_0.asmbin",
+      "model_bytes": 643469504,
+      "threads": 4,
+      "prefill_tps": 45.1,
+      "decode_tps": 32.15,
+      "rss_mb": 630,
+      "wall_s": 5.91,
+      "samples": [
+        {
+          "prefill_tps": 45.95,
+          "decode_tps": 33.97,
+          "wall_s": 1.92,
+          "rss_mb": 630
+        },
+        {
+          "prefill_tps": 45.1,
+          "decode_tps": 32.11,
+          "wall_s": 1.97,
+          "rss_mb": 630
+        },
+        {
+          "prefill_tps": 44.22,
+          "decode_tps": 32.15,
+          "wall_s": 2.02,
+          "rss_mb": 630
+        }
+      ],
+      "measured_at": "2026-12-12T20:34:12.700650+00:00",
+      "loadavg": 0.9873046875,
+      "loaded": true,
+      "confidence": "measured",
+      "reason": null,
+      "protocol": {
+        "prompt_tokens": 32,
+        "gen_tokens": 64,
+        "reps": 3,
+        "warmup": 1
+      }
+    },
+    {
+      "model_id": "qwen3-0.6b-q4k",
+      "engine": "llmasm",
+      "quant": "Q4_K",
+      "path": "models/qwen3-0.6b-q4k.asmbin",
+      "model_bytes": 345477376,
+      "threads": 2,
+      "prefill_tps": 11.44,
+      "decode_tps": 8.77,
+      "rss_mb": 352,
+      "wall_s": 30.64,
+      "samples": [
+        {
+          "prefill_tps": 11.83,
+          "decode_tps": 9.04,
+          "wall_s": 9.98,
+          "rss_mb": 352
+        },
+        {
+          "prefill_tps": 11.31,
+          "decode_tps": 8.72,
+          "wall_s": 10.38,
+          "rss_mb": 352
+        },
+        {
+          "prefill_tps": 11.44,
+          "decode_tps": 8.77,
+          "wall_s": 10.28,
+          "rss_mb": 352
+        }
+      ],
+      "measured_at": "2026-12-12T20:34:55.523584+00:00",
+      "loadavg": 1.55126953125,
+      "loaded": true,
+      "confidence": "measured",
+      "reason": null,
+      "protocol": {
+        "prompt_tokens": 32,
+        "gen_tokens": 64,
+        "reps": 3,
+        "warmup": 1
+      }
+    },
+    {
+      "model_id": "qwen3-0.6b-q4k",
+      "engine": "llmasm",
+      "quant": "Q4_K",
+      "path": "models/qwen3-0.6b-q4k.asmbin",
+      "model_bytes": 345477376,
+      "threads": 4,
+      "prefill_tps": 12.6,
+      "decode_tps": 10.3,
+      "rss_mb": 352,
+      "wall_s": 26.62,
+      "samples": [
+        {
+          "prefill_tps": 14.5,
+          "decode_tps": 10.3,
+          "wall_s": 8.57,
+          "rss_mb": 352
+        },
+        {
+          "prefill_tps": 12.6,
+          "decode_tps": 9.83,
+          "wall_s": 9.23,
+          "rss_mb": 352
+        },
+        {
+          "prefill_tps": 11.65,
+          "decode_tps": 10.93,
+          "wall_s": 8.82,
+          "rss_mb": 352
+        }
+      ],
+      "measured_at": "2026-12-12T20:35:32.356713+00:00",
+      "loadavg": 2.7099609375,
+      "loaded": true,
+      "confidence": "measured",
+      "reason": null,
+      "protocol": {
+        "prompt_tokens": 32,
+        "gen_tokens": 64,
+        "reps": 3,
+        "warmup": 1
+      }
+    },
+    {
+      "model_id": "qwen3-1.7b-q8_0",
+      "engine": "llmasm",
+      "quant": "Q8_0",
+      "path": "models/qwen3-1.7b-q8_0.asmbin",
+      "model_bytes": 1838448832,
+      "threads": 2,
+      "prefill_tps": 8.3,
+      "decode_tps": 7.11,
+      "rss_mb": 1773,
+      "wall_s": 32.94,
+      "samples": [
+        {
+          "prefill_tps": 7.54,
+          "decode_tps": 7.11,
+          "wall_s": 11.4,
+          "rss_mb": 1773
+        },
+        {
+          "prefill_tps": 8.3,
+          "decode_tps": 7.0,
+          "wall_s": 11.05,
+          "rss_mb": 1773
+        },
+        {
+          "prefill_tps": 8.59,
+          "decode_tps": 7.46,
+          "wall_s": 10.49,
+          "rss_mb": 1773
+        }
+      ],
+      "measured_at": "2026-12-12T20:36:21.218178+00:00",
+      "loadavg": 2.22705078125,
+      "loaded": true,
+      "confidence": "measured",
+      "reason": null,
+      "protocol": {
+        "prompt_tokens": 32,
+        "gen_tokens": 64,
+        "reps": 3,
+        "warmup": 1
+      }
+    },
+    {
+      "model_id": "qwen3-1.7b-q8_0",
+      "engine": "llmasm",
+      "quant": "Q8_0",
+      "path": "models/qwen3-1.7b-q8_0.asmbin",
+      "model_bytes": 1838448832,
+      "threads": 4,
+      "prefill_tps": 10.2,
+      "decode_tps": 8.62,
+      "rss_mb": 1773,
+      "wall_s": 27.07,
+      "samples": [
+        {
+          "prefill_tps": 10.2,
+          "decode_tps": 8.78,
+          "wall_s": 8.89,
+          "rss_mb": 1773
+        },
+        {
+          "prefill_tps": 10.7,
+          "decode_tps": 8.3,
+          "wall_s": 9.04,
+          "rss_mb": 1773
+        },
+        {
+          "prefill_tps": 9.72,
+          "decode_tps": 8.62,
+          "wall_s": 9.14,
+          "rss_mb": 1773
+        }
+      ],
+      "measured_at": "2026-12-12T20:36:59.956271+00:00",
+      "loadavg": 3.35546875,
+      "loaded": true,
+      "confidence": "measured",
+      "reason": null,
+      "protocol": {
+        "prompt_tokens": 32,
+        "gen_tokens": 64,
+        "reps": 3,
+        "warmup": 1
+      }
+    },
+    {
+      "model_id": "smollm2-360m-q8_0",
+      "engine": "llmasm",
+      "quant": "Q8_0",
+      "path": "models/smolLM2-360m-q8_0.asmbin",
+      "model_bytes": 393537280,
+      "threads": 2,
+      "prefill_tps": 38.48,
+      "decode_tps": 31.37,
+      "rss_mb": 380,
+      "wall_s": 6.41,
+      "samples": [
+        {
+          "prefill_tps": 38.48,
+          "decode_tps": 32.51,
+          "wall_s": 2.12,
+          "rss_mb": 380
+        },
+        {
+          "prefill_tps": 36.03,
+          "decode_tps": 31.25,
+          "wall_s": 2.17,
+          "rss_mb": 380
+        },
+        {
+          "prefill_tps": 39.09,
+          "decode_tps": 31.37,
+          "wall_s": 2.12,
+          "rss_mb": 380
+        }
+      ],
+      "measured_at": "2026-12-12T20:37:11.034005+00:00",
+      "loadavg": 3.37451171875,
+      "loaded": true,
+      "confidence": "measured",
+      "reason": null,
+      "protocol": {
+        "prompt_tokens": 32,
+        "gen_tokens": 64,
+        "reps": 3,
+        "warmup": 1
+      }
+    },
+    {
+      "model_id": "smollm2-360m-q8_0",
+      "engine": "llmasm",
+      "quant": "Q8_0",
+      "path": "models/smolLM2-360m-q8_0.asmbin",
+      "model_bytes": 393537280,
+      "threads": 4,
+      "prefill_tps": 47.12,
+      "decode_tps": 39.69,
+      "rss_mb": 380,
+      "wall_s": 5.21,
+      "samples": [
+        {
+          "prefill_tps": 45.25,
+          "decode_tps": 40.43,
+          "wall_s": 1.72,
+          "rss_mb": 380
+        },
+        {
+          "prefill_tps": 47.12,
+          "decode_tps": 38.46,
+          "wall_s": 1.77,
+          "rss_mb": 380
+        },
+        {
+          "prefill_tps": 48.32,
+          "decode_tps": 39.69,
+          "wall_s": 1.72,
+          "rss_mb": 380
+        }
+      ],
+      "measured_at": "2026-12-12T20:37:20.013899+00:00",
+      "loadavg": 3.150390625,
+      "loaded": true,
+      "confidence": "measured",
+      "reason": null,
+      "protocol": {
+        "prompt_tokens": 32,
+        "gen_tokens": 64,
+        "reps": 3,
+        "warmup": 1
+      }
+    },
+    {
+      "model_id": "qwen3-1.7b-q4k",
+      "engine": "llmasm",
+      "quant": "Q4_K",
+      "path": "models/qwen3-1.7b-q4k.asmbin",
+      "model_bytes": 978223488,
+      "threads": 2,
+      "prefill_tps": 3.39,
+      "decode_tps": 2.72,
+      "rss_mb": 952,
+      "wall_s": 88.21,
+      "samples": [
+        {
+          "prefill_tps": 3.02,
+          "decode_tps": 2.58,
+          "wall_s": 31.04,
+          "rss_mb": 952
+        },
+        {
+          "prefill_tps": 3.42,
+          "decode_tps": 2.76,
+          "wall_s": 28.41,
+          "rss_mb": 952
+        },
+        {
+          "prefill_tps": 3.39,
+          "decode_tps": 2.72,
+          "wall_s": 28.76,
+          "rss_mb": 952
+        }
+      ],
+      "measured_at": "2026-12-12T20:39:24.646056+00:00",
+      "loadavg": 2.279296875,
+      "loaded": true,
+      "confidence": "measured",
+      "reason": null,
+      "protocol": {
+        "prompt_tokens": 32,
+        "gen_tokens": 64,
+        "reps": 3,
+        "warmup": 1
+      }
+    },
+    {
+      "model_id": "qwen3-1.7b-q4k",
+      "engine": "llmasm",
+      "quant": "Q4_K",
+      "path": "models/qwen3-1.7b-q4k.asmbin",
+      "model_bytes": 978223488,
+      "threads": 4,
+      "prefill_tps": 4.06,
+      "decode_tps": 3.3,
+      "rss_mb": 952,
+      "wall_s": 71.13,
+      "samples": [
+        {
+          "prefill_tps": 4.27,
+          "decode_tps": 3.29,
+          "wall_s": 23.44,
+          "rss_mb": 952
+        },
+        {
+          "prefill_tps": 4.0,
+          "decode_tps": 3.3,
+          "wall_s": 24.0,
+          "rss_mb": 952
+        },
+        {
+          "prefill_tps": 4.06,
+          "decode_tps": 3.33,
+          "wall_s": 23.69,
+          "rss_mb": 952
+        }
+      ],
+      "measured_at": "2026-12-12T20:41:01.619286+00:00",
+      "loadavg": 3.74462890625,
+      "loaded": true,
+      "confidence": "measured",
+      "reason": null,
+      "protocol": {
+        "prompt_tokens": 32,
+        "gen_tokens": 64,
+        "reps": 3,
+        "warmup": 1
+      }
+    }
+  ]
+}

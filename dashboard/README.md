@@ -3,8 +3,12 @@
 Standalone React + TypeScript + Mantine dashboard for the llm.asm agent program.
 It renders workstream estimates, agent stopwatches, the model matrix, and
 llmasm-vs-llama.cpp benchmarks from the JSON record files under
-`docs/cpu-inference/progress/` — those files are the source of truth; nothing
-is hardcoded in the app.
+`docs/cpu-inference/progress/` — those files are the source of truth for every
+measured number (no token/tok/s/byte literals in the app). Two things remain
+app constants, synced from data where noted: the workstream scope definitions
+in the Definitions tab, and the wave map (emitted into `generated.json` by
+sync; the Python renderer's STATUS titles/status prose are likewise carried
+into the synced workstreams block rather than re-derived in the UI).
 
 ## Run
 
