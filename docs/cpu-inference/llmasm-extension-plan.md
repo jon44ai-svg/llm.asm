@@ -5,6 +5,8 @@ not yet implemented engine code: the asm changes are surgical but touch the
 hot path, so they should land one model at a time with the Python oracle
 (`scripts/verify_ref.py`) as the gate.
 
+> Execution context: this plan is carried out workstream-by-workstream under the approved 2026-12-12 coordinator plan (10 workstreams WS1–WS10; WS4/WS5 own §1–§3 here).
+
 ## 0. What `.asmbin` creation took (recorded)
 
 | Model | Export command time | Artifact | Source |

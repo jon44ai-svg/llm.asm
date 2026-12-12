@@ -19,6 +19,9 @@ the Qwen3 shortlist, and the recommended plan.
 | [future-qwen38-qwen4.md](future-qwen38-qwen4.md) | Gated future plan for testing Qwen3.8 and Qwen4 variants, with hardware gates and trigger conditions |
 | [finetuning-and-asmbin.md](finetuning-and-asmbin.md) | Can LFM2.5 be fine-tuned/distilled? Which models can become `.asmbin`? What more storage unlocks |
 | [benchmarking-guide.md](benchmarking-guide.md) | Measured benchmark durations, why benchmarks must never run concurrently here, and how to upgrade to official harnesses |
+| [llmasm-extension-plan.md](llmasm-extension-plan.md) | Where Qwen3-only assumptions live (A–H), candidate models in priority order, implementation sketch, export timings, and the runtime-vs-code bottleneck table |
+| [handoff-2026-12-12.md](handoff-2026-12-12.md) | Fresh-agent handoff (2026-12-12): workstream partition, in-flight state, what exists by path, headline measured facts, standing preferences, suggested skills |
+| [requests-log.md](requests-log.md) | Durable user-request/decision log: dated verbatim intents, corrections, and standing preferences — append, don't rewrite |
 | [data/](data/) | Raw benchmark TSVs and the QA-battery results |
 
 Scripts: `scripts/bench-cpu-decode.sh` (this repo's assembly engine),
@@ -36,6 +39,8 @@ Scripts: `scripts/bench-cpu-decode.sh` (this repo's assembly engine),
   artifact — see [benchmarking-guide.md](benchmarking-guide.md) §4.
 - The Vega 8 GPU buys only ~37% at Q8_0 and **loses** at Q4_K_M / Q4 / long
   answers, because it shares DDR4 and has no matrix cores. CPU-only is right.
+- **Quant > device; the GPU wins prefill only.** Q4_K_M beats Q8_0 ~1.75× on CPU and
+  beats Vega 8 offload on decode; measured prefill is 133 tok/s GPU vs 64 tok/s CPU.
 - **Smaller is not smarter.** Measured on a 10-question battery, every sub-0.6B
   model scored 4–6/10 — no better than Qwen3-0.6B. LFM2.5-350M is the fastest
   usable model but is weak on facts and maths; Gemma 3 270M is fastest overall

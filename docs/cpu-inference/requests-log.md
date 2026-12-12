@@ -202,6 +202,21 @@ demoted to a failure-case control for WS4 (see plan for the reasoning:
 SmolLM2 `--raw` isolates the layout branch; Qwen2.5 adds no information on
 success, only bisects on failure).
 
+<<<<<<< HEAD
 ### 2026-12-12 — Session crash during 10-workstream Wave 1; recovery protocol
 
 Coordinator session crashed ~02:33 local (2026-12-12): tracked tasks and all 10 background delegates were lost. Recovery audit found worktree-isolation failure: the WS1 (Q4_K) delegate wrote its harness fixes into the main tree (`scripts/verify_q4k.py`, patches to `shared/matmul.asm`/`shared/transformer.asm`/`01-qwen3-inference/test_q4k.asm`/`scripts/test_q4k.py`) instead of `worktree-ws1-q4k`. WS10 docs edits and the WS9 gate script survived correctly in their worktrees; WS2-WS8 left no files. Lessons: (1) pin the worktree path as the first line of every delegate brief and forbid main-tree writes; (2) audit `git status` in both trees at collection time; (3) `scripts/export_gguf.py` was untouched — the v3 exporter remains the WS1 gap. Dashboard lesson + priors recorded in `docs/cpu-inference/progress/estimates.jsonl`.
+=======
+### 2026-12-12 — WS10 documentation consolidation (Wave 1)
+
+WS10 docs pass (worktree `ws10-docs`, append-only here): `docs/cpu-inference/README.md`
+index rows verified present for `llmasm-extension-plan.md`,
+`handoff-2026-12-12.md`, and `requests-log.md` (`benchmarking-guide.md` row
+pre-existed); `llmasm-extension-plan.md` execution-context note added.
+Vocabulary verified: `q1/q2/q3/q4` denote **bit-widths, not Qwen generations**
+(user correction recorded below at 2026-12-11), now stated explicitly at first
+use in `choosing-cpu-models.md` §1. Handoff headline facts folded into
+`README.md` Headline conclusions where absent. The 2026-12-12 program entry
+above (~10 worktree subagents) already records the user instruction and is
+**not duplicated** — this entry is the WS10-specific docs outcome only.
+>>>>>>> worktree-ws10-docs
