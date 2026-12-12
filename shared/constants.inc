@@ -203,14 +203,15 @@
                                         ;         1 = v3 K-quant (Q4_K/Q6_K)
 %define CTX_EMB_TAG         396         ; uint32 embed type tag (v3)
 %define CTX_LAY_KINDS       400         ; ptr: per-layer uint16 matrix-tag words (v3)
-; WS5 specials (appended at the then-current CTX_SIZE; WS4 CTX_QK_NORM will
-; take the slot at 408 first if it merges first -- coordinator shifts these
-; mechanically, both append-only). Always populated by the loader: carried
-; header ids when HDR_FLAG_SPECIALS is set, else the TOK_* Qwen3 constants.
-%define CTX_IM_START        408         ; uint32 <|im_start|>
-%define CTX_IM_END          412         ; uint32 <|im_end|>
-%define CTX_THINK_START     416         ; uint32 <think> (TOK_ABSENT = none)
-%define CTX_THINK_END       420         ; uint32 </think> (TOK_ABSENT = none)
-%define CTX_NL              424         ; uint32 newline piece
-%define CTX_NL2             428         ; uint32 "\n\n" piece (TOK_ABSENT = none)
-%define CTX_SIZE            432
+%define CTX_QK_NORM         408         ; uint32: 1 = per-layer q/k RMSNorm present (HDR_FLAG_QK_NORM;
+                                        ;         WS4 appended at the then-current CTX_SIZE)
+; WS5 specials (appended after WS4's CTX_QK_NORM slot; both append-only).
+; Always populated by the loader: carried header ids when HDR_FLAG_SPECIALS
+; is set, else the TOK_* Qwen3 constants.
+%define CTX_IM_START        416         ; uint32 <|im_start|>
+%define CTX_IM_END          420         ; uint32 <|im_end|>
+%define CTX_THINK_START     424         ; uint32 <think> (TOK_ABSENT = none)
+%define CTX_THINK_END       428         ; uint32 </think> (TOK_ABSENT = none)
+%define CTX_NL              432         ; uint32 newline piece
+%define CTX_NL2             436         ; uint32 "\n\n" piece (TOK_ABSENT = none)
+%define CTX_SIZE            440

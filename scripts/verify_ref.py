@@ -75,6 +75,7 @@ class AsmBinModel:
         self.nl2_absent = self.nl2 == 0xFFFFFFFF
 
         self.fp16_scales = bool(self.flags & 4) or (self.version >= 2)
+        self.qk_norm = bool(self.flags & 2)  # FLAG_QK_NORM: per-layer q/k norms present
         self.scale_bytes = 2 if self.fp16_scales else 4
         self.q_dim = self.n_heads * self.head_dim
         self.kv_dim = self.n_kv_heads * self.head_dim
@@ -129,10 +130,14 @@ class AsmBinModel:
             pos = self.off_layers + l * self.layer_stride
             in_norm = np.frombuffer(self.buf, dtype="<f4", count=self.dim, offset=pos)
             pos += self.dim * 4
-            q_norm = np.frombuffer(self.buf, dtype="<f4", count=self.head_dim, offset=pos)
-            pos += self.head_dim * 4
-            k_norm = np.frombuffer(self.buf, dtype="<f4", count=self.head_dim, offset=pos)
-            pos += self.head_dim * 4
+            if self.qk_norm:
+                q_norm = np.frombuffer(self.buf, dtype="<f4", count=self.head_dim, offset=pos)
+                pos += self.head_dim * 4
+                k_norm = np.frombuffer(self.buf, dtype="<f4", count=self.head_dim, offset=pos)
+                pos += self.head_dim * 4
+            else:
+                q_norm = None
+                k_norm = None
             post_norm = np.frombuffer(self.buf, dtype="<f4", count=self.dim, offset=pos)
             pos += self.dim * 4
 
@@ -260,9 +265,10 @@ class AsmBinModel:
             k = self.matvec_q8_f32(*L["k_proj"], h).reshape(self.n_kv_heads, self.head_dim)
             v = self.matvec_q8_f32(*L["v_proj"], h).reshape(self.n_kv_heads, self.head_dim)
 
-            # QK-Norm per head
-            q = self.rmsnorm(q, L["q_norm"], self.rms_norm_eps)
-            k = self.rmsnorm(k, L["k_norm"], self.rms_norm_eps)
+            # QK-Norm per head (absent in no-QK-norm artifacts: flag bit 2 clear)
+            if self.qk_norm:
+                q = self.rmsnorm(q, L["q_norm"], self.rms_norm_eps)
+                k = self.rmsnorm(k, L["k_norm"], self.rms_norm_eps)
 
             # Split-half RoPE
             q1, q2 = q[:, :half], q[:, half:]
@@ -338,13 +344,14 @@ def main():
     ap.add_argument("--prompt", default="Explain how a CPU cache works in 3 concise sentences.")
     ap.add_argument("--max-tokens", type=int, default=64)
     ap.add_argument("--think", action="store_true")
+    ap.add_argument("--raw", action="store_true", help="Encode prompt directly with BPE (no Qwen3 chat template); mirrors asm-llm --raw")
     ap.add_argument("--ref-dir", "--compare-pt", dest="compare_pt", default=None, help="Path to HuggingFace Qwen3-0.6B directory for PyTorch FP32 check")
     ap.add_argument("--compare-asm", default=None, help="Path to compiled build/asm-llm binary")
     ap.add_argument("--threads", type=int, default=16)
     args = ap.parse_args()
 
     model = AsmBinModel(args.asmbin)
-    prompt_ids = model.format_chat_prompt(args.prompt, think=args.think)
+    prompt_ids = model.encode_bpe(args.prompt) if args.raw else model.format_chat_prompt(args.prompt, think=args.think)
     print(f"Prompt ({len(prompt_ids)} tokens): {args.prompt!r}")
     print(f"Prompt IDs: {prompt_ids}")
 
@@ -364,11 +371,14 @@ def main():
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
         tok = AutoTokenizer.from_pretrained(args.compare_pt)
-        msgs = [{"role": "user", "content": args.prompt}]
-        chat_str = tok.apply_chat_template(
-            msgs, tokenize=False, add_generation_prompt=True, enable_thinking=args.think
-        )
-        hf_ids = tok.encode(chat_str, add_special_tokens=False)
+        if args.raw:
+            hf_ids = tok.encode(args.prompt, add_special_tokens=False)
+        else:
+            msgs = [{"role": "user", "content": args.prompt}]
+            chat_str = tok.apply_chat_template(
+                msgs, tokenize=False, add_generation_prompt=True, enable_thinking=args.think
+            )
+            hf_ids = tok.encode(chat_str, add_special_tokens=False)
         print(f"\n[Tokenizer check vs HF] exact_match={hf_ids == prompt_ids}")
         if hf_ids != prompt_ids:
             print(f"  HF ids : {hf_ids}")
@@ -426,6 +436,8 @@ def main():
             ]
             if args.think:
                 cmd.append("--think")
+            if args.raw:
+                cmd.append("--raw")
             proc = subprocess.run(cmd, capture_output=True, text=True, check=True)
             asm_logits = np.fromfile(dump_path, dtype="<f4")
             assert asm_logits.shape == (model.vocab_size,), f"Bad logits shape {asm_logits.shape}"

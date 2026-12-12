@@ -225,15 +225,24 @@ def main():
     t0 = time.time()
     g = GGUF(args.gguf)
 
-    dim = int(g.kv["qwen3.embedding_length"])
-    hidden_dim = int(g.kv["qwen3.feed_forward_length"])
-    n_layers = int(g.kv["qwen3.block_count"])
-    n_heads = int(g.kv["qwen3.attention.head_count"])
-    n_kv_heads = int(g.kv["qwen3.attention.head_count_kv"])
-    head_dim = int(g.kv["qwen3.attention.key_length"])
-    context = int(g.kv.get("qwen3.context_length", 40960))
-    rms_eps = float(g.kv["qwen3.attention.layer_norm_rms_epsilon"])
-    rope_theta = float(g.kv["qwen3.rope.freq_base"])
+    # Arch prefix: qwen3.* (Qwen3) vs llama.* (Llama-arch, e.g. SmolLM2).
+    # Llama GGUFs carry explicit key_length (head_dim); fall back to dim//n_heads.
+    _p = "qwen3" if "qwen3.embedding_length" in g.kv else "llama"
+    dim = int(g.kv[f"{_p}.embedding_length"])
+    hidden_dim = int(g.kv[f"{_p}.feed_forward_length"])
+    n_layers = int(g.kv[f"{_p}.block_count"])
+    n_heads = int(g.kv[f"{_p}.attention.head_count"])
+    n_kv_heads = int(g.kv[f"{_p}.attention.head_count_kv"])
+    head_dim = int(g.kv[f"{_p}.attention.key_length"]) if f"{_p}.attention.key_length" in g.kv else dim // n_heads
+    context = int(g.kv.get(f"{_p}.context_length", 40960))
+    rms_eps = float(g.kv[f"{_p}.attention.layer_norm_rms_epsilon"])
+    rope_theta = float(g.kv[f"{_p}.rope.freq_base"])
+    # Tensor-probe QK-Norm (SmolLM2/Llama-arch GGUFs have no attn_q/k_norm).
+    _gqk0 = "blk.0.attn_q_norm.weight" in g.tensors
+    _gqk1 = "blk.0.attn_k_norm.weight" in g.tensors
+    assert _gqk0 == _gqk1, f"layer0 q/k norm presence disagree: q={_gqk0} k={_gqk1}"
+    has_qk_norm = _gqk0
+    print(f"arch prefix={_p}, QK-Norm: {'present' if has_qk_norm else 'absent'} (tensor-probe)")
     max_seq = min(args.max_seq_len, context)
 
     # vocab from token_embd dims [dim, vocab]
@@ -306,8 +315,10 @@ def main():
         tname, dims, _ = tensor_raw_bytes(g, name)
         assert tname == "F32" and dims == [dim], (name, tname, dims)
     for l in range(n_layers):
-        for suffix, nd in (("attn_norm", [dim]), ("ffn_norm", [dim]),
-                           ("attn_q_norm", [head_dim]), ("attn_k_norm", [head_dim])):
+        _norm_specs = [("attn_norm", [dim]), ("ffn_norm", [dim])]
+        if has_qk_norm:
+            _norm_specs += [("attn_q_norm", [head_dim]), ("attn_k_norm", [head_dim])]
+        for suffix, nd in _norm_specs:
             tname, dims, _ = tensor_raw_bytes(g, f"blk.{l}.{suffix}.weight")
             assert tname == "F32" and dims == nd, (f"blk.{l}.{suffix}", tname, dims)
 
@@ -333,8 +344,9 @@ def main():
             layer_start = pad64(out)
             p = f"blk.{l}"
             copy_tensor(out, g, f"{p}.attn_norm.weight", out)
-            copy_tensor(out, g, f"{p}.attn_q_norm.weight", out)
-            copy_tensor(out, g, f"{p}.attn_k_norm.weight", out)
+            if has_qk_norm:
+                copy_tensor(out, g, f"{p}.attn_q_norm.weight", out)
+                copy_tensor(out, g, f"{p}.attn_k_norm.weight", out)
             copy_tensor(out, g, f"{p}.ffn_norm.weight", out)
             for suffix, _shape in LAYER_MATS:
                 pad64(out)
@@ -358,7 +370,7 @@ def main():
         out.write(kinds)
         file_size = pad64(out)
 
-        flags = FLAG_TIED_EMB | FLAG_QK_NORM | FLAG_KQUANT | FLAG_SPECIALS
+        flags = FLAG_TIED_EMB | (FLAG_QK_NORM if has_qk_norm else 0) | FLAG_KQUANT | FLAG_SPECIALS
         eos_1, eos_2 = specials["eos_1"], specials["eos_2"]
         header = struct.pack(
             "<4sIIIIIIIIIffIIIIQQQQQQ16s",
