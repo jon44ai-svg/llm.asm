@@ -28,6 +28,9 @@ extern sys_mmap_anon
 extern matmul_q8_0_range
 extern matmul_q4k_range
 extern matmul_q6k_range
+extern matmul_q5k_range
+extern matmul_q2k_range
+extern matmul_q3k_range
 %if FAST_Q8
 extern quantize_x_q8_0
 extern gqa_attn_range
@@ -223,6 +226,12 @@ tp_init:
     je      .run_q4k_w
     cmp     dword [rel tp_kind], 2
     je      .run_q6k_w
+    cmp     dword [rel tp_kind], 3
+    je      .run_q5k_w
+    cmp     dword [rel tp_kind], 4
+    je      .run_q2k_w
+    cmp     dword [rel tp_kind], 5
+    je      .run_q3k_w
     call    matmul_q8_0_range
     jmp     .job_done
 .run_q4k_w:
@@ -230,6 +239,15 @@ tp_init:
     jmp     .job_done
 .run_q6k_w:
     call    matmul_q6k_range
+    jmp     .job_done
+.run_q5k_w:
+    call    matmul_q5k_range
+    jmp     .job_done
+.run_q2k_w:
+    call    matmul_q2k_range
+    jmp     .job_done
+.run_q3k_w:
+    call    matmul_q3k_range
     jmp     .job_done
 %if FAST_Q8
 .run_attn:
@@ -353,6 +371,12 @@ tp_matmul_q8_0:
     je      .main_q4k
     cmp     dword [rel tp_kind], 2
     je      .main_q6k
+    cmp     dword [rel tp_kind], 3
+    je      .main_q5k
+    cmp     dword [rel tp_kind], 4
+    je      .main_q2k
+    cmp     dword [rel tp_kind], 5
+    je      .main_q3k
     call    matmul_q8_0_range
     jmp     .wait_workers
 .main_q4k:
@@ -360,6 +384,15 @@ tp_matmul_q8_0:
     jmp     .wait_workers
 .main_q6k:
     call    matmul_q6k_range
+    jmp     .wait_workers
+.main_q5k:
+    call    matmul_q5k_range
+    jmp     .wait_workers
+.main_q2k:
+    call    matmul_q2k_range
+    jmp     .wait_workers
+.main_q3k:
+    call    matmul_q3k_range
     jmp     .wait_workers
 %if FAST_Q8
 .main_attn:
@@ -447,7 +480,8 @@ tp_gqa_attn:
 ; ----------------------------------------------------------------------------
 ; void tp_matmul_kquant(const void *W, const float *x, float *out,
 ;                       uint64 M, uint64 K, uint64 kind)
-; kind: 1 = Q4_K packed (144B/256), 2 = Q6_K packed (210B/256). FP32 acts.
+; kind: 1 = Q4_K (144B), 2 = Q6_K (210B), 3 = Q5_K (176B), 4 = Q2_K (84B),
+;       5 = Q3_K (110B) per 256 elems. FP32 acts.
 ; rdi = W, rsi = x, rdx = out, rcx = M, r8 = K, r9 = kind
 ; ----------------------------------------------------------------------------
 tp_matmul_kquant:
@@ -505,10 +539,30 @@ tp_matmul_kquant:
     mov     r9,  rax                    ; r1
     cmp     dword [rel tp_kind], 1
     je      .kq_m4
-    call    matmul_q6k_range
+    cmp     dword [rel tp_kind], 3
+    je      .kq_m5
+    cmp     dword [rel tp_kind], 4
+    je      .kq_m2
+    cmp     dword [rel tp_kind], 5
+    je      .kq_m3
+    cmp     dword [rel tp_kind], 2
+    je      .kq_m6
+    call    matmul_q6k_range              ; unknown kind -> Q6_K (legacy default)
     jmp     .kq_wait
 .kq_m4:
     call    matmul_q4k_range
+    jmp     .kq_wait
+.kq_m6:
+    call    matmul_q6k_range
+    jmp     .kq_wait
+.kq_m5:
+    call    matmul_q5k_range
+    jmp     .kq_wait
+.kq_m2:
+    call    matmul_q2k_range
+    jmp     .kq_wait
+.kq_m3:
+    call    matmul_q3k_range
 
 .kq_wait:
     lea     rdi, [rel tp_done_arr]
@@ -536,6 +590,12 @@ tp_matmul_kquant:
 .kq_single:
     cmp     r9, 1
     je      .kq_s4
+    cmp     r9, 3
+    je      .kq_s5
+    cmp     r9, 4
+    je      .kq_s2
+    cmp     r9, 5
+    je      .kq_s3
     mov     r9, rcx                     ; r1 = M
     mov     rcx, r8                     ; K
     xor     r8d, r8d                    ; r0 = 0
@@ -545,6 +605,21 @@ tp_matmul_kquant:
     mov     rcx, r8                     ; K
     xor     r8d, r8d                    ; r0 = 0
     jmp     matmul_q4k_range
+.kq_s5:
+    mov     r9, rcx                     ; r1 = M
+    mov     rcx, r8                     ; K
+    xor     r8d, r8d                    ; r0 = 0
+    jmp     matmul_q5k_range
+.kq_s2:
+    mov     r9, rcx                     ; r1 = M
+    mov     rcx, r8                     ; K
+    xor     r8d, r8d                    ; r0 = 0
+    jmp     matmul_q2k_range
+.kq_s3:
+    mov     r9, rcx                     ; r1 = M
+    mov     rcx, r8                     ; K
+    xor     r8d, r8d                    ; r0 = 0
+    jmp     matmul_q3k_range
 
 section .bss
 alignb 64
@@ -556,7 +631,7 @@ tp_x:         resq 1
 tp_out:       resq 1
 tp_M:         resq 1
 tp_K:         resq 1
-tp_kind:      resd 1                ; 0=Q8_0 job, 1=Q4_K packed, 2=Q6_K packed
+tp_kind:      resd 1                ; 0=Q8_0, 1=Q4_K, 2=Q6_K, 3=Q5_K, 4=Q2_K, 5=Q3_K
 
 alignb 64
 tp_waiters:   resd 1

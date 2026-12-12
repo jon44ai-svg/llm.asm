@@ -39,6 +39,9 @@ extern matmul_set_fp16
 extern dequant_row_q8_0
 extern dequant_row_q4k
 extern dequant_row_q6k
+extern dequant_row_q5k
+extern dequant_row_q2k
+extern dequant_row_q3k
 extern dot_f32_avx2
 extern saxpy_f32_avx2
 
@@ -298,15 +301,33 @@ model_init:
     movzx   eax, byte [rax]
     cmp     eax, 2
     jb      .err_bad_hdr
-    cmp     eax, 3
+    cmp     eax, 6
     ja      .err_bad_hdr
     mov     [rbx + CTX_EMB_TAG], eax
-    ; Homogeneity: every layer word must equal layer 0's word; each of the
-    ; 7 tags in the word must be 2 or 3.
+    ; WS2 encoding note: tags 4/5/6 (Q5_K/Q2_K/Q3_K) do not fit the frozen
+    ; 2-bit layer fields, so WS2 homogeneous files carry the tag ONLY in the
+    ; embed byte and write every layer word as 0x0000. Dispatch/stride sites
+    ; treat field==0 as "use CTX_EMB_TAG" (legacy files never have field 0).
     mov     rcx, [rbx + CTX_LAY_KINDS]
     movzx   edx, word [rcx + 1]
+    cmp     dword [rbx + CTX_EMB_TAG], 4
+    jb      .v3_hom_lp                  ; legacy tags 2/3: 2-bit fields below
+    ; WS2 (embed tag 4/5/6): every layer word must be 0x0000 (fields unused;
+    ; kernel kind derives from CTX_EMB_TAG). Homogeneity still enforced.
     xor     r8d, r8d
+.v3_ws2_lp:
+    cmp     r8, [rbx + CTX_N_LAYERS]
+    jae     .v3_done
+    mov     eax, r8d
+    shl     rax, 1
+    movzx   eax, word [rcx + rax + 1]
+    test    eax, eax
+    jnz     .err_bad_hdr
+    inc     r8
+    jmp     .v3_ws2_lp
 .v3_hom_lp:
+    xor     r8d, r8d
+.v3_hom_lp_again:
     cmp     r8, [rbx + CTX_N_LAYERS]
     jae     .v3_done
     mov     eax, r8d
@@ -333,7 +354,7 @@ model_init:
     jmp     .v3_tag_lp
 .v3_tag_ok:
     inc     r8
-    jmp     .v3_hom_lp
+    jmp     .v3_hom_lp_again
 .v3_done:
 
     ; rax = absolute pointer, r11 = byte length, r15 = base, r14 = size.
@@ -414,12 +435,12 @@ model_init:
     mov     rax, [rbx + CTX_LAY_KINDS]
     movzx   ecx, word [rax + 1]         ; layer-0 tag word (homogeneous)
     and     ecx, 3                      ; q_proj tag -> blk_bytes selector
-    cmp     ecx, 3
-    je      .stride_blk210
-    mov     ecx, 144
-    jmp     .stride_blk_ok
-.stride_blk210:
-    mov     ecx, 210
+    test    ecx, ecx
+    jnz     .stride_tag_ok
+    mov     ecx, [rbx + CTX_EMB_TAG]    ; WS2: field 0 -> embed tag
+.stride_tag_ok:
+    mov     eax, ecx
+    call    blk_bytes_of_tag            ; ecx = blk_bytes (rax preserved)
 .stride_blk_ok:
     mov     r9, [rbx + CTX_DIM]
     shr     r9, 8
@@ -783,12 +804,15 @@ transformer_forward:
     ; stride = dim/256 * blk_bytes(embed tag); dequant by tag
     mov     rax, [rbx + CTX_DIM]
     shr     rax, 8
-    cmp     dword [rbx + CTX_EMB_TAG], 3
-    je      .emb_blk210
-    imul    rax, 144
-    jmp     .emb_stride_ok
-.emb_blk210:
-    imul    rax, 210
+    mov     eax, [rbx + CTX_EMB_TAG]
+    push    rax
+    push    rdi
+    call    blk_bytes_of_tag            ; ecx = blk_bytes (rax restored below)
+    pop     rdi
+    pop     rax
+    mov     rax, [rbx + CTX_DIM]
+    shr     rax, 8
+    imul    rax, rcx
 .emb_stride_ok:
     imul    rdi, rax
     add     rdi, [rbx + CTX_EMB_PTR]
@@ -796,10 +820,25 @@ transformer_forward:
     mov     rdx, [rbx + CTX_DIM]
     cmp     dword [rbx + CTX_EMB_TAG], 3
     je      .emb_q6k
+    cmp     dword [rbx + CTX_EMB_TAG], 4
+    je      .emb_q5k
+    cmp     dword [rbx + CTX_EMB_TAG], 5
+    je      .emb_q2k
+    cmp     dword [rbx + CTX_EMB_TAG], 6
+    je      .emb_q3k
     call    dequant_row_q4k
     jmp     .emb_done
 .emb_q6k:
     call    dequant_row_q6k
+    jmp     .emb_done
+.emb_q5k:
+    call    dequant_row_q5k
+    jmp     .emb_done
+.emb_q2k:
+    call    dequant_row_q2k
+    jmp     .emb_done
+.emb_q3k:
+    call    dequant_row_q3k
 .emb_done:
 
     ; 2. Compute RoPE cos/sin tables ONCE for this position (reused by all 28 layers!)
@@ -852,12 +891,14 @@ transformer_forward:
     mov     rcx, [rbx + CTX_LAY_KINDS]
     movzx   ecx, word [rcx + 1]
     and     ecx, 3
-    cmp     ecx, 3
-    je      .blk210_a
-    mov     ecx, 144
-    jmp     .blk_a_ok
-.blk210_a:
-    mov     ecx, 210
+    test    ecx, ecx
+    jnz     .blk_a_tag
+    mov     ecx, [rbx + CTX_EMB_TAG]    ; WS2: field 0 -> embed tag
+.blk_a_tag:
+    push    rax                         ; rax = layer base (live!)
+    mov     eax, ecx
+    call    blk_bytes_of_tag
+    pop     rax
 .blk_a_ok:
     mov     r12, [rbx + CTX_DIM]
     shr     r12, 8
@@ -894,13 +935,14 @@ transformer_forward:
     mov     rcx, [rbx + CTX_LAY_KINDS]
     movzx   ecx, word [rcx + 1]
     and     ecx, 3
-    cmp     ecx, 3
-    je      .blk210_b
-    mov     ecx, 144
-    jmp     .blk_b_ok
-.blk210_b:
-    mov     ecx, 210
-.blk_b_ok:
+    test    ecx, ecx
+    jnz     .blk_b_tag
+    mov     ecx, [rbx + CTX_EMB_TAG]    ; WS2: field 0 -> embed tag
+.blk_b_tag:
+    push    rax                         ; rax = cursor (live!)
+    mov     eax, ecx
+    call    blk_bytes_of_tag
+    pop     rax
     mov     r13, [rbx + CTX_Q_DIM]
     shr     r13, 8
     imul    r13, rcx                    ; q_dim_stride (packed)
@@ -948,6 +990,10 @@ transformer_forward:
     shl     r9, 1
     movzx   r9d, word [rax + r9 + 1]
     and     r9d, 3
+    test    r9d, r9d
+    jnz     .tagf0
+    mov     r9d, [rbx + CTX_EMB_TAG]    ; WS2: field 0 -> embed tag
+.tagf0:
     add     r9, -1                      ; tag 2->kind 1 (Q4_K), 3->kind 2 (Q6_K)
     call    tp_matmul_kquant
     jmp     .qkv_done
@@ -1203,6 +1249,10 @@ transformer_forward:
     movzx   r9d, word [rax + r9 + 1]
     shr     r9d, 6
     and     r9d, 3
+    test    r9d, r9d
+    jnz     .tagf1
+    mov     r9d, [rbx + CTX_EMB_TAG]    ; WS2: field 0 -> embed tag
+.tagf1:
     add     r9, -1                      ; tag->kind (2->1 Q4_K, 3->2 Q6_K)
     call    tp_matmul_kquant
     jmp     .o_done
@@ -1238,6 +1288,10 @@ transformer_forward:
     movzx   r9d, word [rax + r9 + 1]
     shr     r9d, 8
     and     r9d, 3
+    test    r9d, r9d
+    jnz     .tagf2
+    mov     r9d, [rbx + CTX_EMB_TAG]    ; WS2: field 0 -> embed tag
+.tagf2:
     add     r9, -1                      ; tag->kind (2->1 Q4_K, 3->2 Q6_K)
     call    tp_matmul_kquant
     jmp     .gu_done
@@ -1265,6 +1319,10 @@ transformer_forward:
     movzx   r9d, word [rax + r9 + 1]
     shr     r9d, 12
     and     r9d, 3
+    test    r9d, r9d
+    jnz     .tagf3
+    mov     r9d, [rbx + CTX_EMB_TAG]    ; WS2: field 0 -> embed tag
+.tagf3:
     add     r9, -1                      ; tag->kind (2->1 Q4_K, 3->2 Q6_K)
     call    tp_matmul_kquant
     jmp     .down_done
@@ -1468,3 +1526,38 @@ t_one: dd 1.0
 section .bss
 alignb 64
 g_ctx: resb CTX_SIZE
+
+section .text
+    ; blk_bytes(tag) -> ecx. Tags: 2=Q4_K 144, 3=Q6_K 210, 4=Q5_K 176,
+    ; 5=Q2_K 84, 6=Q3_K 110 (bytes per 256 elems). Falls through with ecx=144
+    ; for tag 2. Input eax=tag.
+blk_bytes_of_tag:
+    push    rax
+    cmp     eax, 3
+    je      .bb_q6k
+    cmp     eax, 4
+    je      .bb_q5k
+    cmp     eax, 5
+    je      .bb_q2k
+    cmp     eax, 6
+    je      .bb_q3k
+    mov     ecx, 144                    ; tag 2 (Q4_K)
+    pop     rax
+    ret
+.bb_q6k:
+    mov     ecx, 210
+    pop     rax
+    ret
+.bb_q5k:
+    mov     ecx, 176
+    pop     rax
+    ret
+.bb_q2k:
+    mov     ecx, 84
+    pop     rax
+    ret
+.bb_q3k:
+    mov     ecx, 110
+    pop     rax
+    ret
+
