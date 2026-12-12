@@ -1,0 +1,209 @@
+{
+  "schema": 1,
+  "generated_at": "2026-12-12T19:41:37.366571+00:00",
+  "method": "active_min = sum of delegate-reported duration_ms per launch = time the agent was actually running. Stopwatch displays active time only. wall_min/offline_min are null for launches<=2026-12-12 because pre-change runs did not record launch/exit timestamps (dispatch-seed and collection rows make span reconstruction unreliable) \u2014 shown as n/r, never estimated. New launches (ws11+) record started_at/ended_at so offline gaps are exact.",
+  "agents": [
+    {
+      "ws": "ws1",
+      "launches": [
+        {
+          "label": "q4k finish+verify",
+          "active_min": 49.8
+        }
+      ],
+      "active_min": 49.8,
+      "wall_min": null,
+      "offline_min": null,
+      "status": "done"
+    },
+    {
+      "ws": "ws2",
+      "launches": [
+        {
+          "label": "prep",
+          "active_min": 31.4
+        },
+        {
+          "label": "impl",
+          "active_min": 48.0
+        }
+      ],
+      "active_min": 79.4,
+      "wall_min": null,
+      "offline_min": null,
+      "status": "done"
+    },
+    {
+      "ws": "ws3",
+      "launches": [
+        {
+          "label": "iq probe",
+          "active_min": 44.7
+        }
+      ],
+      "active_min": 44.7,
+      "wall_min": null,
+      "offline_min": null,
+      "status": "done"
+    },
+    {
+      "ws": "ws4",
+      "launches": [
+        {
+          "label": "prep",
+          "active_min": 31.4
+        },
+        {
+          "label": "impl retry3",
+          "active_min": 46.0
+        },
+        {
+          "label": "smollm gate",
+          "active_min": 177.0
+        }
+      ],
+      "active_min": 254.4,
+      "wall_min": null,
+      "offline_min": null,
+      "status": "done"
+    },
+    {
+      "ws": "ws5",
+      "launches": [
+        {
+          "label": "prep",
+          "active_min": 43.3
+        },
+        {
+          "label": "impl",
+          "active_min": 48.4
+        }
+      ],
+      "active_min": 91.7,
+      "wall_min": null,
+      "offline_min": null,
+      "status": "done"
+    },
+    {
+      "ws": "ws6",
+      "launches": [
+        {
+          "label": "loader probe",
+          "active_min": 43.5
+        }
+      ],
+      "active_min": 43.5,
+      "wall_min": null,
+      "offline_min": null,
+      "status": "done"
+    },
+    {
+      "ws": "ws7",
+      "launches": [
+        {
+          "label": "lora probe",
+          "active_min": 35.6
+        }
+      ],
+      "active_min": 35.6,
+      "wall_min": null,
+      "offline_min": null,
+      "status": "done"
+    },
+    {
+      "ws": "ws8",
+      "launches": [
+        {
+          "label": "budget fix retry",
+          "active_min": 34.4
+        },
+        {
+          "label": "heredoc fallback",
+          "active_min": 25.0
+        }
+      ],
+      "active_min": 59.4,
+      "wall_min": null,
+      "offline_min": null,
+      "status": "done"
+    },
+    {
+      "ws": "ws9",
+      "launches": [
+        {
+          "label": "gate",
+          "active_min": 29.6
+        }
+      ],
+      "active_min": 29.6,
+      "wall_min": null,
+      "offline_min": null,
+      "status": "done"
+    },
+    {
+      "ws": "ws10",
+      "launches": [
+        {
+          "label": "docs finish",
+          "active_min": 6.4
+        }
+      ],
+      "active_min": 6.4,
+      "wall_min": null,
+      "offline_min": null,
+      "status": "done"
+    },
+    {
+      "ws": "ws11",
+      "launches": [
+        {
+          "label": "bench upgrade",
+          "active_min": 0
+        }
+      ],
+      "active_min": 0,
+      "wall_min": null,
+      "offline_min": null,
+      "status": "queued"
+    },
+    {
+      "ws": "ws12",
+      "launches": [
+        {
+          "label": "dashboard app",
+          "active_min": 0
+        }
+      ],
+      "active_min": 0,
+      "wall_min": null,
+      "offline_min": null,
+      "status": "queued"
+    },
+    {
+      "ws": "ws13",
+      "launches": [
+        {
+          "label": "model matrix",
+          "active_min": 0
+        }
+      ],
+      "active_min": 0,
+      "wall_min": null,
+      "offline_min": null,
+      "status": "queued"
+    },
+    {
+      "ws": "ws14",
+      "launches": [
+        {
+          "label": "llamacpp",
+          "active_min": 0
+        }
+      ],
+      "active_min": 0,
+      "wall_min": null,
+      "offline_min": null,
+      "status": "queued"
+    }
+  ]
+}

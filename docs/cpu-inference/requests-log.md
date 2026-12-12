@@ -218,3 +218,14 @@ use in `choosing-cpu-models.md` §1. Handoff headline facts folded into
 `README.md` Headline conclusions where absent. The 2026-12-12 program entry
 above (~10 worktree subagents) already records the user instruction and is
 **not duplicated** — this entry is the WS10-specific docs outcome only.
+
+### 2026-12-12 — Wave 3 request: dashboard tabs, benchmarks, model coverage
+
+User asked for: a dashboard tab listing supported models and their results;
+benchmark upgrade; continued future waves; a stopwatch on agent runtimes that
+excludes offline time; improved UI/UX, TypeScript-native with React + Mantine
+if useful; mobile compatibility; dashboard work separated from llmasm engine
+work; and a top-5 llmasm-vs-llama.cpp comparison tab. Follow-up correction:
+"put the results in a file" — all dashboard data must live in JSON files under
+`docs/cpu-inference/progress/`, never hardcoded in the app. Dispatched as
+WS11–WS15 (see `future-waves-3.md`).

@@ -1,0 +1,321 @@
+{
+  "schema": 1,
+  "generated_at": "2026-12-12T19:37:41.756679+00:00",
+  "updated_at": "2026-12-12",
+  "host": {
+    "cpu": "4 physical cores, AVX2+FMA",
+    "cpu_detail": "AMD Ryzen 5 3450U, 4C/8T, AVX2+FMA+F16C, no AVX-512/VNNI, 4 MiB L3 (docs/cpu-inference/choosing-cpu-models.md target-machine section; WS1 worktree reported 8 logical CPUs visible under WSL)",
+    "ram_gib": 6,
+    "ram_detail": "6 GiB class box; 6,891 MiB total / 5,355 MiB available reported immediately before the 1.7B export in docs/cpu-inference/data/qwen3-1.7b-native.md",
+    "os": "WSL2 Ubuntu",
+    "threads_default": 4
+  },
+  "engines": {
+    "llmasm": {
+      "arch": [
+        "qwen3",
+        "llama (no q/k norm)"
+      ],
+      "arch_detail": "qwen3 with QK-norm is the main-tree path; llama-family without q/k norm is proven only for SmolLM2-360M-Instruct in the WS4 worktree (docs/cpu-inference/data/ws4-gate-report.md, verdict PASS). No other llama-family model has a gate in the sources read for this registry.",
+      "quants": [
+        "Q8_0",
+        "Q4_K (homogeneous)",
+        "Q5_K",
+        "Q2_K",
+        "Q3_K"
+      ],
+      "quants_detail": "Q8_0 is the v1/v2 safetensors-export path. Q4_K is the v3 homogeneous packed path (WS1). Q5_K/Q2_K/Q3_K are carried over from the pre-existing registry block and were not independently re-verified against a gate report in the sources read for this update; treat them as claimed engine support, not per-quant gated evidence.",
+      "header_versions": [
+        "v1",
+        "v2",
+        "v3"
+      ],
+      "header_versions_detail": "v2 = FP16 block scales (flags FP16_SCALES); v1 = legacy FP32 scales; v3 = homogeneous K-quant packed with tail kind table at HDR_OFF_LM_HEAD (bytes 112-119), every matrix including embed sharing one tag (2=Q4_K 144 B/256 elems, 3=Q6_K 210 B/256 elems), dim/hidden/q_dim multiples of 256 (docs/cpu-inference/data/native-q4k-report.md format contract).",
+      "chat_templates": "header specials (WS5)",
+      "chat_template_detail": "When the SPECIALS flag is set, im_start/im_end/think_start/think_end/nl/nl2 ids come from the header extension. Qwen3 values: 151644/151645/151667/151668/198/271. SmolLM2 values: 1/2/ABSENT/ABSENT/198/1116. Legacy artifacts without SPECIALS fall back to hardcoded Qwen3 constants (ws4-gate-report.md Gate 4). Tokenizer is GPT-2-style BPE (byte_to_tok + merges hash); the WS4 exporter maps missing single-byte pieces to <|endoftext|> (id 0 for SmolLM2).",
+      "limits": "v1/v2: all projection K values nonzero multiples of 32 and at most 16384 (qwen3-1.7b-native.md). v3 packed: K multiple of 256 for dim/hidden/q_dim, homogeneous kind table mandatory; mixed Q4_K_M GGUFs must go through --requantize-q4k.",
+      "evidence": [
+        "docs/cpu-inference/data/native-q4k-report.md",
+        "docs/cpu-inference/data/ws4-gate-report.md",
+        "docs/cpu-inference/data/qwen3-1.7b-native.md",
+        "README.md (Architecture & Verification Summary; v3 not yet reflected there)"
+      ]
+    },
+    "llamacpp": {
+      "status": "binary absent on host (WS14 fetching prebuilt)",
+      "note": "WS4 (2026-12-12) found no llama-cli/llama-bench in the worktree build/, the main tree, or ~/llama.cpp and skipped the comparison honestly. The November 2026 llama.cpp figures in docs/cpu-inference/data/qwen3-1.7b-report.md and choosing-cpu-models.md are therefore archival measurements from that earlier session, not reproducible on the current host until WS14 lands a binary."
+    }
+  },
+  "models": [
+    {
+      "id": "qwen3-0.6b-q8_0",
+      "family": "Qwen3",
+      "params": "0.6B",
+      "params_exact": 596049920,
+      "params_exact_derivation": "tied embed 151936*1024=155582464 + 28 layers * (q 1024*2048 + k 1024*1024 + v 1024*1024 + o 2048*1024 + gate/up/down 3*1024*3072 + norms 1024+128+128+1024) + final norm 1024",
+      "arch": "qwen3",
+      "dim": 1024,
+      "hidden": 3072,
+      "layers": 28,
+      "heads": 16,
+      "kv_heads": 8,
+      "head_dim": 128,
+      "q_dim": 2048,
+      "kv_dim": 1024,
+      "vocab": 151936,
+      "ctx_max": 4096,
+      "eos": 151645,
+      "bos": 151643,
+      "flags_u32": 7,
+      "flags_decoded": [
+        "TIED_EMB(1)",
+        "QK_NORM(2)",
+        "FP16_SCALES(4)"
+      ],
+      "header_version": 2,
+      "qk_norm": true,
+      "quant": "Q8_0",
+      "artifact": "models/qwen3-0.6b-q8_0.asmbin",
+      "bytes": 643469504,
+      "bytes_per_param_approx": 1.0796,
+      "bytes_per_param_note": "approx = bytes / params_exact (equivalently bytes / (params_in_billions * 1e9)); includes tokenizer blob, norms and alignment padding, so it is an artifact-size ratio, not a pure weight-bytes figure",
+      "status": "supported",
+      "results": {
+        "correctness": "README Architecture & Verification Summary: FAST_Q8=0 matches the Python Q8_0 reference with cosine 1.000000000; FAST_Q8=1 matches PyTorch FP32 with cosine 0.9996517 and 64/64 exact greedy tokens on the 34-token prompt. WS4 Gate 4: legacy v2 artifact (flags 0x7, no specials ext) runs via fallback constants. No max_abs/cosine for this artifact is stated in qwen3-1.7b-report.md; the pre-existing registry values (max_abs 0.50, cos 0.999735, greedy 8/8) do not appear in the sources read and were dropped as unsourced.",
+        "prefill_tps": 44.86,
+        "decode_tps": 33.82,
+        "measured": true,
+        "measured_at": "2026-11-27",
+        "loadavg": "<0.2",
+        "threads": 4,
+        "runs": "median of 3 (ranges: decode 33.72-34.32, prefill 41.81-44.86)",
+        "source": "docs/cpu-inference/data/qwen3-1.7b-bench.tsv via docs/cpu-inference/data/qwen3-1.7b-report.md (idle host, warm page cache)",
+        "note": "Historical clean-host measurement on the Ryzen 5 3450U box, predating the WS1/WS4/WS5 merges. Not re-measured by WS13; re-measure serially on current main before quoting as current performance."
+      },
+      "notes": "Baseline artifact. Byte count corrected: the pre-existing registry listed 643440832 B, which disagrees with the authoritative header parse (643469504 B), the memory table in qwen3-1.7b-report.md and the artifact table in qwen3-1.7b-native.md (both 643469504 B). Authoritative value used.",
+      "provenance": {
+        "header_dims_flags_eos_bos_ctx": "Authoritative .asmbin header parse supplied to WS13 (magic, version, dim, hidden, layers, heads, kv_heads, head_dim, vocab, ctx_max, eos, bos, pad, flags); cross-checked against ws6-gguf-layout-probe.json dims for the Qwen3-0.6B GGUFs (1024/3072/28L/16/8/128, vocab 151936) and qwen3-1.7b-native.md config line",
+        "bytes": "Authoritative header parse supplied to WS13; corroborated by docs/cpu-inference/data/qwen3-1.7b-report.md memory table and qwen3-1.7b-native.md generation table (643,469,504 B)",
+        "params_exact": "Derived by WS13 from header dims (formula in params_exact_derivation); no source doc states an exact count",
+        "correctness": "README.md Architecture & Verification Summary + docs/cpu-inference/data/ws4-gate-report.md Gate 4 (legacy artifact token lines)",
+        "benchmark": "docs/cpu-inference/data/qwen3-1.7b-bench.tsv rows asm-llm/qwen3-0.6b-q8_0 decode+prefill, mediated by docs/cpu-inference/data/qwen3-1.7b-report.md throughput table"
+      }
+    },
+    {
+      "id": "qwen3-0.6b-q4k",
+      "family": "Qwen3",
+      "params": "0.6B",
+      "params_exact": 596049920,
+      "params_exact_derivation": "same architecture as qwen3-0.6b-q8_0 (tied embed 155582464 + 28 * 15730944 + final norm 1024)",
+      "arch": "qwen3",
+      "dim": 1024,
+      "hidden": 3072,
+      "layers": 28,
+      "heads": 16,
+      "kv_heads": 8,
+      "head_dim": 128,
+      "q_dim": 2048,
+      "kv_dim": 1024,
+      "vocab": 151936,
+      "ctx_max": 4096,
+      "eos": 151645,
+      "bos": 151643,
+      "flags_u32": 11,
+      "flags_decoded": [
+        "TIED_EMB(1)",
+        "QK_NORM(2)",
+        "KQUANT(8)"
+      ],
+      "header_version": 3,
+      "qk_norm": true,
+      "quant": "Q4_K",
+      "artifact": "models/qwen3-0.6b-q4k.asmbin",
+      "bytes": 345477376,
+      "bytes_per_param_approx": 0.5796,
+      "bytes_per_param_note": "approx = bytes / params_exact; homogeneous all-Q4_K requantized artifact (embed tag 2, every layer kind word 0x2AAA)",
+      "status": "supported",
+      "results": {
+        "correctness": "WS1 export audit: v3/flags 0xB, homogeneous kind table 0x2AAA, norms verbatim, requantized Q6_K->Q4_K embed correlation vs GGUF floats 0.9973 (rows 0/1/5000/last 0.9973/0.9973/0.9971/0.9953). Kernel unit: dequant max_abs_diff 0.0; matmul_q4k_range |asm-ref| 1.411e-07, 8-row max 2.905e-07. Greedy same-prompt (-n 48 -t 4) EOS-terminated coherently, same opening tokens as the Q8_0 control.",
+        "prefill_tps": 17.0,
+        "decode_tps": 11.82,
+        "measured": true,
+        "measured_at": "2026-12-12",
+        "loadavg": "load1 0.18-0.19 at run starts (load5 0.36-0.45 from concurrent delegates)",
+        "threads": 4,
+        "runs": "medians of 3 via scripts/verify_q4k.py (Q4_K decode runs 11.82/12.21/11.75; Q8_0 control median 35.17)",
+        "source": "docs/cpu-inference/data/native-q4k-report.md Commands + numbers (verify_q4k.log in WS1 worktree root, not in main tree)",
+        "note": "WS1 worktree measurement, correctness-first kernel (~3.0x slower decode than its Q8_0 control in the same harness). The report itself warns to treat the medians as +/-10% and re-measure serially at merge time; the Q8_0 control here (35.17 decode / 46.1 prefill, 23-token prompt) is a different harness from the November TSV and the two Q8_0 figures should not be conflated."
+      },
+      "notes": "Byte count corrected: pre-existing registry listed 345477296 B; authoritative parse and native-q4k-report.md both state 345,477,376 B. Do not ship the predecessor main-tree artifact of the same size (embed corr only 0.970, weaker quantizer) per the WS1 report.",
+      "provenance": {
+        "header_dims_flags_eos_bos_ctx": "Authoritative .asmbin header parse supplied to WS13 (v3, flags 11); cross-checked against docs/cpu-inference/data/native-q4k-report.md format contract (version=3, flags TIED_EMB|QK_NORM|KQUANT = 0xB) and ws6-gguf-layout-probe.json Qwen3-0.6B dims",
+        "bytes": "Authoritative header parse supplied to WS13; corroborated by native-q4k-report.md artifact line (345,477,376 B, 329.47 MiB)",
+        "params_exact": "Derived by WS13 from header dims (same formula as qwen3-0.6b-q8_0)",
+        "correctness": "docs/cpu-inference/data/native-q4k-report.md export audit + kernel-unit + greedy sections",
+        "benchmark": "docs/cpu-inference/data/native-q4k-report.md tok/s paragraph (verify_q4k.py step [5/5]); raw verify_q4k.log lives in the WS1 worktree, not this tree"
+      }
+    },
+    {
+      "id": "qwen3-1.7b-q8_0",
+      "family": "Qwen3",
+      "params": "1.7B",
+      "params_exact": 1720574976,
+      "params_exact_derivation": "tied embed 151936*2048=311164928 + 28 layers * (q 2048*2048 + k 2048*1024 + v 2048*1024 + o 2048*2048 + gate/up/down 3*2048*6144 + norms 2048+128+128+2048) + final norm 2048",
+      "arch": "qwen3",
+      "dim": 2048,
+      "hidden": 6144,
+      "layers": 28,
+      "heads": 16,
+      "kv_heads": 8,
+      "head_dim": 128,
+      "q_dim": 2048,
+      "kv_dim": 1024,
+      "vocab": 151936,
+      "ctx_max": 4096,
+      "eos": 151645,
+      "bos": 151643,
+      "flags_u32": 7,
+      "flags_decoded": [
+        "TIED_EMB(1)",
+        "QK_NORM(2)",
+        "FP16_SCALES(4)"
+      ],
+      "header_version": 2,
+      "qk_norm": true,
+      "quant": "Q8_0",
+      "artifact": "models/qwen3-1.7b-q8_0.asmbin",
+      "bytes": 1838448832,
+      "bytes_per_param_approx": 1.0685,
+      "bytes_per_param_note": "approx = bytes / params_exact; includes tokenizer blob, norms and alignment padding",
+      "status": "supported",
+      "results": {
+        "correctness": "Native-path compatibility only: loads and runs on the unmodified build/asm-llm with no loader/exporter/format change and emits coherent English (qwen3-1.7b-native.md, three quoted sentences). No numeric logits gate (max_abs/cosine/greedy-vs-reference) for the 1.7B native artifact is stated in the sources read. The 9/10 quality-battery score in qwen3-1.7b-report.md was measured under llama.cpp Q4_K_M, NOT under asm-llm, and must not be attributed to this artifact.",
+        "prefill_tps": 11.69,
+        "decode_tps": 9.42,
+        "measured": true,
+        "measured_at": "2026-11-27",
+        "loadavg": "<0.2",
+        "threads": 4,
+        "runs": "median of 3 (decode range 8.84-12.76, prefill range 9.79-16.23; warm page cache)",
+        "source": "docs/cpu-inference/data/qwen3-1.7b-bench.tsv via docs/cpu-inference/data/qwen3-1.7b-report.md (clean idle host)",
+        "note": "Use these, not the busy-host figures inside qwen3-1.7b-native.md (4.16 decode / 3.78 prefill), which that file itself marks superseded. Historical November measurement; not re-measured by WS13 on current main."
+      },
+      "notes": "Byte count corrected: pre-existing registry listed 1932735283 B (~95 MB larger than every source); authoritative parse, qwen3-1.7b-report.md and qwen3-1.7b-native.md all state 1,838,448,832 B. Header version is 2 (authoritative parse; native doc: ASML v2 Q8_0 fp16 scales, flags 0x7, layer stride 53,494,784 B). Qwen/Qwen3-1.7B ships as two BF16 shards, so a merge step precedes export.",
+      "provenance": {
+        "header_dims_flags_eos_bos_ctx": "Authoritative .asmbin header parse supplied to WS13 (v2, flags 7); cross-checked against docs/cpu-inference/data/qwen3-1.7b-native.md environment section (dim 2048, hidden 6144, 28 layers, 16/8 heads, head_dim 128, vocab 151936, tied) and choosing-cpu-models.md Qwen3 shortlist table",
+        "bytes": "Authoritative header parse supplied to WS13; corroborated by qwen3-1.7b-report.md memory table and qwen3-1.7b-native.md export output (1,838,448,832 B, 1,753.28 MiB)",
+        "params_exact": "Derived by WS13 from header dims (formula in params_exact_derivation); no source doc states an exact count",
+        "correctness": "docs/cpu-inference/data/qwen3-1.7b-native.md (coherent-output evidence, no numeric gate)",
+        "benchmark": "docs/cpu-inference/data/qwen3-1.7b-bench.tsv rows asm-llm/qwen3-1.7b-q8_0 decode+prefill, mediated by docs/cpu-inference/data/qwen3-1.7b-report.md; qwen3-1.7b-native.md timing table explicitly superseded by its own header note"
+      }
+    },
+    {
+      "id": "smollm2-360m-q8_0",
+      "family": "SmolLM2",
+      "params": "0.36B",
+      "params_exact": 361821120,
+      "params_exact_derivation": "tied embed 49152*960=47185920 + 32 layers * (q 960*960 + k 960*320 + v 960*320 + o 960*960 + gate/up/down 3*960*2560 + norms 960+960, no q/k norms) + final norm 960",
+      "arch": "llama (no q/k norm)",
+      "dim": 960,
+      "hidden": 2560,
+      "layers": 32,
+      "heads": 15,
+      "kv_heads": 5,
+      "head_dim": 64,
+      "q_dim": 960,
+      "kv_dim": 320,
+      "vocab": 49152,
+      "ctx_max": 4096,
+      "eos": 2,
+      "bos": 0,
+      "flags_u32": 21,
+      "flags_decoded": [
+        "TIED_EMB(1)",
+        "FP16_SCALES(4)",
+        "SPECIALS(16)"
+      ],
+      "header_version": 2,
+      "qk_norm": false,
+      "quant": "Q8_0",
+      "artifact": "~/.commandcode/worktrees/llm.asm/ws4-noqk/models/smolLM2-360m-q8_0.asmbin",
+      "bytes": 393537280,
+      "bytes_per_param_approx": 1.0877,
+      "bytes_per_param_note": "approx = bytes / params_exact; includes tokenizer blob, norms and alignment padding",
+      "status": "supported-in-worktree",
+      "results": {
+        "correctness": "WS4 real-weights gate PASS: FAST_Q8=0 max_abs_diff 3.03e-05, mean_abs 8.0e-06, cosine 1.000000000, top-1/top-10 agree, greedy 8/8 identical; FAST_Q8=1 max_abs 2.236 cos 0.99585 greedy 8/8 (documented INT8xINT8 approximation, same class as the Qwen3 control). Chat smoke prompt ids [1,4093,198,19556,17,2,198,1,520,9531,198], generation stops after 9 tokens on eos 2 (<|im_end|>), think block correctly absent (no think tokens in this tokenizer). PyTorch FP32 cross-check: engine-ids chat generation identical to asm/python-ref.",
+        "prefill_tps": null,
+        "decode_tps": null,
+        "measured": false,
+        "measured_at": null,
+        "loadavg": ">=0.8 throughout gate smokes (timing explicitly not claimed)",
+        "source": "docs/cpu-inference/data/ws4-gate-report.md Gates 2-3; no benchmark artifact exists for this model",
+        "note": "No perf claim: the WS4 report states timing figures were correctness-only under load >=0.8 and the ~12-18 tok/s smoke impression at 8 threads is explicitly not a benchmark. llama.cpp comparison skipped (no binary on host)."
+      },
+      "notes": "WS4 gate artifact in the ws4-noqk worktree, not yet promoted to main models/. Header eos=2 is also im_end; bos=0 doubles as the second eos slot (eos_2=0 in the WS5 specials resolver: im_start=1, im_end=2, think ABSENT, nl=198, nl2=1116). Artifact path corrected from the pre-existing registry's malformed models/gguf/../worktrees/... string to the authoritative worktree path.",
+      "provenance": {
+        "header_dims_flags_eos_bos_ctx": "Authoritative .asmbin header parse supplied to WS13 (v2, dim 960, hidden 2560, 32 layers, 15/5 heads, head_dim 64, vocab 49152, eos 2, bos 0, flags 21); cross-checked against ws4-gate-report.md section 2 (hidden 960, 32 layers, 15 heads/5 kv, head_dim derived 64, vocab 49152, tied, no q_norm/k_norm tensors) and section 2 export result (v2 flags 0x15)",
+        "bytes": "Authoritative header parse supplied to WS13; corroborated by ws4-gate-report.md section 2 (size 393,537,280 B, stride 10,452,480 B x 32)",
+        "params_exact": "Derived by WS13 from header dims (formula in params_exact_derivation); marketing count 362M in choosing-cpu-models.md section 7a",
+        "correctness": "docs/cpu-inference/data/ws4-gate-report.md Gates 2-3 + PyTorch cross-check bullet; Qwen3 regression in Gate 4 confirms the no-QK change did not alter flagged/legacy Qwen3 output (byte-identical)",
+        "benchmark": "none exists; ws4-gate-report.md section 7 states no timing claims were made (load >=0.8)"
+      }
+    }
+  ],
+  "unsupported": [
+    {
+      "id": "lfm2-350m",
+      "arch": "lfm2",
+      "family": "LFM2 / LFM2.5",
+      "params": "0.35B",
+      "status": "unsupported",
+      "why": "Architecture not implemented in llmasm: LFM2.5 is 16 hybrid layers (10 double-gated convolution blocks + 6 GQA blocks), not a plain transformer, so the Qwen3 exporter cannot export it and build/asm-llm cannot load it. llama.cpp-only.",
+      "evidence": "docs/cpu-inference/lfm2-350m-assessment.md verdict section (architectural caveat) and docs/cpu-inference/choosing-cpu-models.md sections 7a/7b (arch lfm2, 16L); measured llama.cpp-only speeds there (LFM2.5-350M 44.96 decode / 127.33 prefill tok/s Q4_K_M) are not llmasm results"
+    },
+    {
+      "id": "gemma-3-270m",
+      "arch": "gemma3",
+      "family": "Gemma 3",
+      "params": "0.27B",
+      "status": "unsupported",
+      "why": "Architecture not implemented in llmasm: Gemma 3 has a different norm/tensor layout from plain Qwen3 dense, so it is Path B (llama.cpp) only. No export or gate attempt in llmasm is documented in the sources read.",
+      "evidence": "docs/cpu-inference/choosing-cpu-models.md section 6 (\"Gemma 3 (different norm/tensor layout)\") and section 7a arch table (gemma3, 32K ctx); section 7 closing paragraph groups gemma3 among architectures the assembly engine cannot run. Specifics beyond norm/tensor layout (e.g. sliding-window attention) are not stated in the sources read and are not asserted here."
+    },
+    {
+      "id": "minicpm5-1b",
+      "arch": "llama (family variant; see why)",
+      "family": "MiniCPM5",
+      "params": "1.08B",
+      "status": "unsupported",
+      "why": "Not investigated for llmasm. choosing-cpu-models.md section 7a lists MiniCPM5-1B as arch `llama`, 24 layers, head_dim 128, and it was only measured under llama.cpp (25.77 decode / 55.09 prefill tok/s Q4_K_M). No source read documents a MiniCPM5 export attempt, tensor-layout probe, or gate against the llmasm llama-noqk path, so no specific blocker is asserted; the generic section-7 statement that sub-0.6B non-Qwen3 models need llama.cpp predates the WS4 SmolLM2 gate and cannot be taken as a MiniCPM5-specific finding.",
+      "evidence": "docs/cpu-inference/choosing-cpu-models.md sections 7a/7b (arch listing + llama.cpp-only numbers). No llmasm-directed investigation found in the sources read."
+    },
+    {
+      "id": "qwen3-1.7b-q4_k_m-gguf",
+      "arch": "qwen3",
+      "family": "Qwen3",
+      "params": "1.7B",
+      "status": "unsupported",
+      "why": "As shipped, the Q4_K_M GGUF is mixed-type (Q4_K + Q6_K matrices); the llmasm v3 loader requires one homogeneous kind for every matrix including embed (fixed-stride walk, single blk_bytes). Supported route: exporter --requantize-q4k, which requantizes only the Q6_K tensors and emits a homogeneous all-Q4_K artifact. Verbatim/mixed packing is rejected by design.",
+      "evidence": "docs/cpu-inference/data/native-q4k-report.md format contract + mixed-tag gap section, and docs/cpu-inference/data/ws6-gguf-layout-probe.json (homogeneous_tags=false, matrix types [Q4_K, Q6_K] for Qwen3-0.6B-Q4_K_M.gguf). Caveat: the probe file read contains only the two 0.6B GGUFs; the 1.7B Q4_K_M GGUF itself was not probed in the sources read, so the mixed-type claim for 1.7B rests on the WS13 brief plus the documented 0.6B pattern."
+    },
+    {
+      "id": "smollm2-q4_k_m-gguf",
+      "arch": "llama (no q/k norm)",
+      "family": "SmolLM2",
+      "params": "0.36B",
+      "status": "unsupported",
+      "why": "dim 960 is not a multiple of 256, which the v3 packed path requires for dim/hidden/q_dim (144 B per 256-element Q4_K block). The proven route for SmolLM2 is the v2 Q8_0 safetensors path (see smollm2-360m-q8_0, supported-in-worktree).",
+      "evidence": "docs/cpu-inference/data/ws4-gate-report.md section 3 llama.cpp note and section 7 (\"v3 path for SmolLM2 still blocked by dim=960 %256\"); native-q4k-report.md format contract (K multiple of 256 required)"
+    },
+    {
+      "id": "qwen3.5-0.8b",
+      "arch": "qwen3_5_text (qwen3.5 family)",
+      "family": "Qwen3.5",
+      "params": "0.8B",
+      "status": "unsupported",
+      "why": "Architecture not implemented in llmasm and not exported: llmasm supports qwen3 and llama-without-QK-norm only. Qwen3.5-0.8B is a qwen3_5_text design (24 layers, head_dim 256, 248K vocab, 262K ctx per choosing-cpu-models.md), outside both supported recipes. Measured only under llama.cpp (20.48 decode / 77.43 prefill tok/s Q4_K_M, slowest of the sub-0.6B set on this CPU).",
+      "evidence": "docs/cpu-inference/choosing-cpu-models.md sections 7a/7b (arch, dims, llama.cpp-only measurement) and section 7 closing paragraph (qwen3_5 grouped among architectures build/asm-llm cannot run). No llmasm export attempt is documented in the sources read."
+    }
+  ]
+}

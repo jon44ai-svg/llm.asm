@@ -1,0 +1,26 @@
+{
+  "name": "llmasm-dashboard",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "sync": "node scripts/sync-data.mjs",
+    "dev": "pnpm sync && vite",
+    "build": "pnpm sync && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^19",
+    "react-dom": "^19",
+    "@mantine/core": "^8",
+    "@mantine/hooks": "^8",
+    "@tabler/icons-react": "^3"
+  },
+  "devDependencies": {
+    "vite": "^7",
+    "@vitejs/plugin-react": "^5",
+    "typescript": "^5",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "vite-plugin-singlefile": "^2"
+  }
+}
