@@ -1,0 +1,82 @@
+==============================================================================
+FILE /home/jon/code/withcursor/llm.asm/models/gguf/Qwen3-0.6B-Q4_K_M.gguf
+  size=396,705,472B  gguf_v3  header_bytes(data_start)=5,952,192  kv=32 tensors=310  parse_ms_median=230.69 runs=[236.67, 230.69, 198.06]
+  types={'F32': 113, 'Q6_K': 29, 'Q4_K': 168}  arch=qwen3  dims={'dim': 1024, 'hidden': 3072, 'n_layers': 28, 'n_heads': 16, 'n_kv_heads': 8, 'head_dim': 128, 'q_dim': 2048, 'kv_dim': 1024}
+  tokenizer_kv={'tokens': 151936, 'merges': 151387, 'eos_token_id': 151645, 'token_bytes_est': 1372760}  embed_type=Q6_K vocab=151936 untied_output=no (tied)
+  matrix_types=['Q4_K', 'Q6_K'] homogeneous=False v3_eligible=False mixed_layers=[0, 1, 2, 5, 8, 11, 14, 17, 20, 23, 24, 25, 26, 27]
+  spans distinct={'8856576': [3, 4, 6, 7, 9, 10, 12, 13, 15, 16, 18, 19, 21, 22], '9937920': [0, 1, 2, 5, 8, 11, 14, 17, 20, 23, 24, 25, 26, 27]} uniform=False recipe_span(L0q blk=144)=8856576
+  qkv_contiguous=0 gate_up_contiguous=0 recipe_order_mismatch_layers=28 v3_words_distinct=2
+  --- layer0 (span=9,937,920, tags q,k,v,o,gate,up,down=['Q4_K', 'Q4_K', 'Q6_K', 'Q4_K', 'Q4_K', 'Q4_K', 'Q6_K']) ---
+      slot       gguf tensor                  type   dims(ggml)            rel_off      abs_off        bytes    row_B
+      in_norm    blk.0.attn_norm.weight       F32    [1024]            128,220,672  134,172,864         4096        -
+      q_norm     blk.0.attn_q_norm.weight     F32    [128]             130,584,064  136,536,256          512        -
+      k_norm     blk.0.attn_k_norm.weight     F32    [128]             128,220,160  134,172,352          512        -
+      post_norm  blk.0.ffn_norm.weight        F32    [1024]            135,794,688  141,746,880         4096        -
+      q          blk.0.attn_q.weight          Q4_K   [1024, 2048]      129,404,416  135,356,608      1179648      576
+      k          blk.0.attn_k.weight          Q4_K   [1024, 1024]      127,630,336  133,582,528       589824      576
+      v          blk.0.attn_v.weight          Q6_K   [1024, 1024]      130,584,576  136,536,768       860160      840
+      o          blk.0.attn_output.weight     Q4_K   [2048, 1024]      128,224,768  134,176,960      1179648     1152
+      gate       blk.0.ffn_gate.weight        Q4_K   [1024, 3072]      134,025,216  139,977,408      1769472      576
+      up         blk.0.ffn_up.weight          Q4_K   [1024, 3072]      135,798,784  141,750,976      1769472      576
+      down       blk.0.ffn_down.weight        Q6_K   [3072, 1024]      131,444,736  137,396,928      2580480     2520
+  --- layer27 (span=9,937,920, tags q,k,v,o,gate,up,down=['Q4_K', 'Q4_K', 'Q6_K', 'Q4_K', 'Q4_K', 'Q4_K', 'Q6_K']) ---
+      slot       gguf tensor                  type   dims(ggml)            rel_off      abs_off        bytes    row_B
+      in_norm    blk.27.attn_norm.weight      F32    [1024]            381,405,696  387,357,888         4096        -
+      q_norm     blk.27.attn_q_norm.weight    F32    [128]             383,769,088  389,721,280          512        -
+      k_norm     blk.27.attn_k_norm.weight    F32    [128]             381,405,184  387,357,376          512        -
+      post_norm  blk.27.ffn_norm.weight       F32    [1024]            388,979,712  394,931,904         4096        -
+      q          blk.27.attn_q.weight         Q4_K   [1024, 2048]      382,589,440  388,541,632      1179648      576
+      k          blk.27.attn_k.weight         Q4_K   [1024, 1024]      380,815,360  386,767,552       589824      576
+      v          blk.27.attn_v.weight         Q6_K   [1024, 1024]      383,769,600  389,721,792       860160      840
+      o          blk.27.attn_output.weight    Q4_K   [2048, 1024]      381,409,792  387,361,984      1179648     1152
+      gate       blk.27.ffn_gate.weight       Q4_K   [1024, 3072]      387,210,240  393,162,432      1769472      576
+      up         blk.27.ffn_up.weight         Q4_K   [1024, 3072]      388,983,808  394,936,000      1769472      576
+      down       blk.27.ffn_down.weight       Q6_K   [3072, 1024]      384,629,760  390,581,952      2580480     2520
+  FLAGS:
+    - non-uniform actual layer spans [8856576, 9937920]: fixed-stride walk (CTX_LAYER_STRIDE) cannot address GGUF layers; a per-layer pointer table is required
+    - fused QKV contiguity fails on 28/28 layers (writer order != recipe order): direct loader must split the fused tp_matmul_kquant call into per-tensor calls or gather pointers
+    - fused gate+up contiguity fails on 28/28 layers (same fix as QKV)
+    - recipe intra-layer offsets differ from GGUF writer offsets on 28/28 layers: .layer_lp arithmetic cannot be reused verbatim for direct GGUF; pointers must come from the tensor table
+    - per-layer matrix tags are NOT homogeneous (types ['Q4_K', 'Q6_K'], mixed layers [0, 1, 2, 5, 8, 11, 14, 17, 20, 23, 24, 25, 26, 27]): v3 engine .v3_hom_lp gate rejects this; a direct loader must dispatch per-tensor kind instead of one blk_bytes
+    - v3 kind words differ across layers: ['0x2aaa', '0x3aba']
+==============================================================================
+FILE /home/jon/code/withcursor/llm.asm/models/gguf/Qwen3-0.6B-Q8_0.gguf
+  size=639,447,744B  gguf_v3  header_bytes(data_start)=5,952,192  kv=32 tensors=310  parse_ms_median=195.26 runs=[194.64, 208.08, 195.26]
+  types={'F32': 113, 'Q8_0': 197}  arch=qwen3  dims={'dim': 1024, 'hidden': 3072, 'n_layers': 28, 'n_heads': 16, 'n_kv_heads': 8, 'head_dim': 128, 'q_dim': 2048, 'kv_dim': 1024}
+  tokenizer_kv={'tokens': 151936, 'merges': 151387, 'eos_token_id': 151645, 'token_bytes_est': 1372760}  embed_type=Q8_0 vocab=151936 untied_output=no (tied)
+  matrix_types=['Q8_0'] homogeneous=True v3_eligible=False mixed_layers=[]
+  spans distinct={'16720896': [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27]} uniform=True recipe_span(L0q blk=None)=None
+  qkv_contiguous=0 gate_up_contiguous=0 recipe_order_mismatch_layers=n/a (no v3 blk from L0 q tag) v3_words_distinct=0
+  --- layer0 (span=16,720,896, tags q,k,v,o,gate,up,down=['Q8_0', 'Q8_0', 'Q8_0', 'Q8_0', 'Q8_0', 'Q8_0', 'Q8_0']) ---
+      slot       gguf tensor                  type   dims(ggml)            rel_off      abs_off        bytes    row_B
+      in_norm    blk.0.attn_norm.weight       F32    [1024]            166,425,088  172,377,280         4096        -
+      q_norm     blk.0.attn_q_norm.weight     F32    [128]             170,885,632  176,837,824          512        -
+      k_norm     blk.0.attn_k_norm.weight     F32    [128]             166,424,576  172,376,768          512        -
+      post_norm  blk.0.ffn_norm.weight        F32    [1024]            178,684,928  184,637,120         4096        -
+      q          blk.0.attn_q.weight          Q8_0   [1024, 2048]      168,657,408  174,609,600      2228224     1088
+      k          blk.0.attn_k.weight          Q8_0   [1024, 1024]      165,310,464  171,262,656      1114112     1088
+      v          blk.0.attn_v.weight          Q8_0   [1024, 1024]      170,886,144  176,838,336      1114112     1088
+      o          blk.0.attn_output.weight     Q8_0   [2048, 1024]      166,429,184  172,381,376      2228224     2176
+      gate       blk.0.ffn_gate.weight        Q8_0   [1024, 3072]      175,342,592  181,294,784      3342336     1088
+      up         blk.0.ffn_up.weight          Q8_0   [1024, 3072]      178,689,024  184,641,216      3342336     1088
+      down       blk.0.ffn_down.weight        Q8_0   [3072, 1024]      172,000,256  177,952,448      3342336     3264
+  --- layer27 (span=16,720,896, tags q,k,v,o,gate,up,down=['Q8_0', 'Q8_0', 'Q8_0', 'Q8_0', 'Q8_0', 'Q8_0', 'Q8_0']) ---
+      slot       gguf tensor                  type   dims(ggml)            rel_off      abs_off        bytes    row_B
+      in_norm    blk.27.attn_norm.weight      F32    [1024]            617,889,280  623,841,472         4096        -
+      q_norm     blk.27.attn_q_norm.weight    F32    [128]             622,349,824  628,302,016          512        -
+      k_norm     blk.27.attn_k_norm.weight    F32    [128]             617,888,768  623,840,960          512        -
+      post_norm  blk.27.ffn_norm.weight       F32    [1024]            630,149,120  636,101,312         4096        -
+      q          blk.27.attn_q.weight         Q8_0   [1024, 2048]      620,121,600  626,073,792      2228224     1088
+      k          blk.27.attn_k.weight         Q8_0   [1024, 1024]      616,774,656  622,726,848      1114112     1088
+      v          blk.27.attn_v.weight         Q8_0   [1024, 1024]      622,350,336  628,302,528      1114112     1088
+      o          blk.27.attn_output.weight    Q8_0   [2048, 1024]      617,893,376  623,845,568      2228224     2176
+      gate       blk.27.ffn_gate.weight       Q8_0   [1024, 3072]      626,806,784  632,758,976      3342336     1088
+      up         blk.27.ffn_up.weight         Q8_0   [1024, 3072]      630,153,216  636,105,408      3342336     1088
+      down       blk.27.ffn_down.weight       Q8_0   [3072, 1024]      623,464,448  629,416,640      3342336     3264
+  FLAGS:
+    - fused QKV contiguity fails on 28/28 layers (writer order != recipe order): direct loader must split the fused tp_matmul_kquant call into per-tensor calls or gather pointers
+    - fused gate+up contiguity fails on 28/28 layers (same fix as QKV)
+    - matrix types ['Q8_0'] have no v3 tag (engine accepts only Q4_K/Q6_K packed); direct-GGUF would need kernels for these types at load
+    - embed type Q8_0 has no v3 tag (engine requires embed tag in {2,3})
+
+[json summary written to docs/cpu-inference/data/ws6-gguf-layout-probe.json]

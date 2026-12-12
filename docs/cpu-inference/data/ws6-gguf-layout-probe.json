@@ -1,0 +1,872 @@
+[
+ {
+  "arch": "qwen3",
+  "data_start": 5952192,
+  "dims": {
+   "dim": 1024,
+   "head_dim": 128,
+   "hidden": 3072,
+   "kv_dim": 1024,
+   "n_heads": 16,
+   "n_kv_heads": 8,
+   "n_layers": 28,
+   "q_dim": 2048
+  },
+  "embed_type": "Q6_K",
+  "file_size": 396705472,
+  "flags": [
+   "non-uniform actual layer spans [8856576, 9937920]: fixed-stride walk (CTX_LAYER_STRIDE) cannot address GGUF layers; a per-layer pointer table is required",
+   "fused QKV contiguity fails on 28/28 layers (writer order != recipe order): direct loader must split the fused tp_matmul_kquant call into per-tensor calls or gather pointers",
+   "fused gate+up contiguity fails on 28/28 layers (same fix as QKV)",
+   "recipe intra-layer offsets differ from GGUF writer offsets on 28/28 layers: .layer_lp arithmetic cannot be reused verbatim for direct GGUF; pointers must come from the tensor table",
+   "per-layer matrix tags are NOT homogeneous (types ['Q4_K', 'Q6_K'], mixed layers [0, 1, 2, 5, 8, 11, 14, 17, 20, 23, 24, 25, 26, 27]): v3 engine .v3_hom_lp gate rejects this; a direct loader must dispatch per-tensor kind instead of one blk_bytes",
+   "v3 kind words differ across layers: ['0x2aaa', '0x3aba']"
+  ],
+  "gate_up_contiguous_layers": 0,
+  "gguf_version": 3,
+  "globals": {
+   "output_norm.weight": {
+    "abs_off": 5952192,
+    "bytes": 4096,
+    "dims": [
+     1024
+    ],
+    "rel_off": 0,
+    "type": "F32"
+   },
+   "token_embd.weight": {
+    "abs_off": 5956288,
+    "bytes": 127626240,
+    "dims": [
+     1024,
+     151936
+    ],
+    "rel_off": 4096,
+    "type": "Q6_K"
+   }
+  },
+  "hard_errors": [],
+  "header_bytes": 5952192,
+  "homogeneous_tags": false,
+  "kv_alignment": "(absent -> GGUF default 32)",
+  "layers": {
+   "layer0": {
+    "_span": 9937920,
+    "_tags_qkvo_gud": [
+     "Q4_K",
+     "Q4_K",
+     "Q6_K",
+     "Q4_K",
+     "Q4_K",
+     "Q4_K",
+     "Q6_K"
+    ],
+    "down": {
+     "abs_off": 137396928,
+     "bytes": 2580480,
+     "dims": [
+      3072,
+      1024
+     ],
+     "name": "blk.0.ffn_down.weight",
+     "rel_off": 131444736,
+     "rel_to_layer": 3814400,
+     "row_bytes_native": 2520,
+     "type": "Q6_K"
+    },
+    "gate": {
+     "abs_off": 139977408,
+     "bytes": 1769472,
+     "dims": [
+      1024,
+      3072
+     ],
+     "name": "blk.0.ffn_gate.weight",
+     "rel_off": 134025216,
+     "rel_to_layer": 6394880,
+     "row_bytes_native": 576,
+     "type": "Q4_K"
+    },
+    "in_norm": {
+     "abs_off": 134172864,
+     "bytes": 4096,
+     "dims": [
+      1024
+     ],
+     "name": "blk.0.attn_norm.weight",
+     "rel_off": 128220672,
+     "rel_to_layer": 590336,
+     "type": "F32"
+    },
+    "k": {
+     "abs_off": 133582528,
+     "bytes": 589824,
+     "dims": [
+      1024,
+      1024
+     ],
+     "name": "blk.0.attn_k.weight",
+     "rel_off": 127630336,
+     "rel_to_layer": 0,
+     "row_bytes_native": 576,
+     "type": "Q4_K"
+    },
+    "k_norm": {
+     "abs_off": 134172352,
+     "bytes": 512,
+     "dims": [
+      128
+     ],
+     "name": "blk.0.attn_k_norm.weight",
+     "rel_off": 128220160,
+     "rel_to_layer": 589824,
+     "type": "F32"
+    },
+    "o": {
+     "abs_off": 134176960,
+     "bytes": 1179648,
+     "dims": [
+      2048,
+      1024
+     ],
+     "name": "blk.0.attn_output.weight",
+     "rel_off": 128224768,
+     "rel_to_layer": 594432,
+     "row_bytes_native": 1152,
+     "type": "Q4_K"
+    },
+    "post_norm": {
+     "abs_off": 141746880,
+     "bytes": 4096,
+     "dims": [
+      1024
+     ],
+     "name": "blk.0.ffn_norm.weight",
+     "rel_off": 135794688,
+     "rel_to_layer": 8164352,
+     "type": "F32"
+    },
+    "q": {
+     "abs_off": 135356608,
+     "bytes": 1179648,
+     "dims": [
+      1024,
+      2048
+     ],
+     "name": "blk.0.attn_q.weight",
+     "rel_off": 129404416,
+     "rel_to_layer": 1774080,
+     "row_bytes_native": 576,
+     "type": "Q4_K"
+    },
+    "q_norm": {
+     "abs_off": 136536256,
+     "bytes": 512,
+     "dims": [
+      128
+     ],
+     "name": "blk.0.attn_q_norm.weight",
+     "rel_off": 130584064,
+     "rel_to_layer": 2953728,
+     "type": "F32"
+    },
+    "up": {
+     "abs_off": 141750976,
+     "bytes": 1769472,
+     "dims": [
+      1024,
+      3072
+     ],
+     "name": "blk.0.ffn_up.weight",
+     "rel_off": 135798784,
+     "rel_to_layer": 8168448,
+     "row_bytes_native": 576,
+     "type": "Q4_K"
+    },
+    "v": {
+     "abs_off": 136536768,
+     "bytes": 860160,
+     "dims": [
+      1024,
+      1024
+     ],
+     "name": "blk.0.attn_v.weight",
+     "rel_off": 130584576,
+     "rel_to_layer": 2954240,
+     "row_bytes_native": 840,
+     "type": "Q6_K"
+    }
+   },
+   "layer27": {
+    "_span": 9937920,
+    "_tags_qkvo_gud": [
+     "Q4_K",
+     "Q4_K",
+     "Q6_K",
+     "Q4_K",
+     "Q4_K",
+     "Q4_K",
+     "Q6_K"
+    ],
+    "down": {
+     "abs_off": 390581952,
+     "bytes": 2580480,
+     "dims": [
+      3072,
+      1024
+     ],
+     "name": "blk.27.ffn_down.weight",
+     "rel_off": 384629760,
+     "rel_to_layer": 3814400,
+     "row_bytes_native": 2520,
+     "type": "Q6_K"
+    },
+    "gate": {
+     "abs_off": 393162432,
+     "bytes": 1769472,
+     "dims": [
+      1024,
+      3072
+     ],
+     "name": "blk.27.ffn_gate.weight",
+     "rel_off": 387210240,
+     "rel_to_layer": 6394880,
+     "row_bytes_native": 576,
+     "type": "Q4_K"
+    },
+    "in_norm": {
+     "abs_off": 387357888,
+     "bytes": 4096,
+     "dims": [
+      1024
+     ],
+     "name": "blk.27.attn_norm.weight",
+     "rel_off": 381405696,
+     "rel_to_layer": 590336,
+     "type": "F32"
+    },
+    "k": {
+     "abs_off": 386767552,
+     "bytes": 589824,
+     "dims": [
+      1024,
+      1024
+     ],
+     "name": "blk.27.attn_k.weight",
+     "rel_off": 380815360,
+     "rel_to_layer": 0,
+     "row_bytes_native": 576,
+     "type": "Q4_K"
+    },
+    "k_norm": {
+     "abs_off": 387357376,
+     "bytes": 512,
+     "dims": [
+      128
+     ],
+     "name": "blk.27.attn_k_norm.weight",
+     "rel_off": 381405184,
+     "rel_to_layer": 589824,
+     "type": "F32"
+    },
+    "o": {
+     "abs_off": 387361984,
+     "bytes": 1179648,
+     "dims": [
+      2048,
+      1024
+     ],
+     "name": "blk.27.attn_output.weight",
+     "rel_off": 381409792,
+     "rel_to_layer": 594432,
+     "row_bytes_native": 1152,
+     "type": "Q4_K"
+    },
+    "post_norm": {
+     "abs_off": 394931904,
+     "bytes": 4096,
+     "dims": [
+      1024
+     ],
+     "name": "blk.27.ffn_norm.weight",
+     "rel_off": 388979712,
+     "rel_to_layer": 8164352,
+     "type": "F32"
+    },
+    "q": {
+     "abs_off": 388541632,
+     "bytes": 1179648,
+     "dims": [
+      1024,
+      2048
+     ],
+     "name": "blk.27.attn_q.weight",
+     "rel_off": 382589440,
+     "rel_to_layer": 1774080,
+     "row_bytes_native": 576,
+     "type": "Q4_K"
+    },
+    "q_norm": {
+     "abs_off": 389721280,
+     "bytes": 512,
+     "dims": [
+      128
+     ],
+     "name": "blk.27.attn_q_norm.weight",
+     "rel_off": 383769088,
+     "rel_to_layer": 2953728,
+     "type": "F32"
+    },
+    "up": {
+     "abs_off": 394936000,
+     "bytes": 1769472,
+     "dims": [
+      1024,
+      3072
+     ],
+     "name": "blk.27.ffn_up.weight",
+     "rel_off": 388983808,
+     "rel_to_layer": 8168448,
+     "row_bytes_native": 576,
+     "type": "Q4_K"
+    },
+    "v": {
+     "abs_off": 389721792,
+     "bytes": 860160,
+     "dims": [
+      1024,
+      1024
+     ],
+     "name": "blk.27.attn_v.weight",
+     "rel_off": 383769600,
+     "rel_to_layer": 2954240,
+     "row_bytes_native": 840,
+     "type": "Q6_K"
+    }
+   }
+  },
+  "matrix_tensors_64B_aligned": 196,
+  "matrix_types_present": [
+   "Q4_K",
+   "Q6_K"
+  ],
+  "mixed_tag_layers": [
+   0,
+   1,
+   2,
+   5,
+   8,
+   11,
+   14,
+   17,
+   20,
+   23,
+   24,
+   25,
+   26,
+   27
+  ],
+  "n_kv": 32,
+  "n_tensors": 310,
+  "parse_ms_median": 230.69,
+  "parse_ms_runs": [
+   236.67,
+   230.69,
+   198.06
+  ],
+  "path": "/home/jon/code/withcursor/llm.asm/models/gguf/Qwen3-0.6B-Q4_K_M.gguf",
+  "qkv_contiguous_layers": 0,
+  "recipe_blk_bytes_from_L0q": 144,
+  "recipe_order_mismatch_layers": 28,
+  "recipe_span_homogeneous": 8856576,
+  "span_distinct": {
+   "8856576": [
+    3,
+    4,
+    6,
+    7,
+    9,
+    10,
+    12,
+    13,
+    15,
+    16,
+    18,
+    19,
+    21,
+    22
+   ],
+   "9937920": [
+    0,
+    1,
+    2,
+    5,
+    8,
+    11,
+    14,
+    17,
+    20,
+    23,
+    24,
+    25,
+    26,
+    27
+   ]
+  },
+  "span_uniform": false,
+  "tokenizer_kv": {
+   "eos_token_id": 151645,
+   "merges": 151387,
+   "token_bytes_est": 1372760,
+   "tokens": 151936
+  },
+  "type_counter": {
+   "F32": 113,
+   "Q4_K": 168,
+   "Q6_K": 29
+  },
+  "untied_output_weight_present": false,
+  "v3_eligible": false,
+  "v3_kind_words": {
+   "0": 15034,
+   "1": 15034,
+   "2": 15034,
+   "3": 10922,
+   "4": 10922,
+   "5": 15034,
+   "6": 10922,
+   "7": 10922,
+   "8": 15034,
+   "9": 10922,
+   "10": 10922,
+   "11": 15034,
+   "12": 10922,
+   "13": 10922,
+   "14": 15034,
+   "15": 10922,
+   "16": 10922,
+   "17": 15034,
+   "18": 10922,
+   "19": 10922,
+   "20": 15034,
+   "21": 10922,
+   "22": 10922,
+   "23": 15034,
+   "24": 15034,
+   "25": 15034,
+   "26": 15034,
+   "27": 15034
+  },
+  "vocab_size": 151936
+ },
+ {
+  "arch": "qwen3",
+  "data_start": 5952192,
+  "dims": {
+   "dim": 1024,
+   "head_dim": 128,
+   "hidden": 3072,
+   "kv_dim": 1024,
+   "n_heads": 16,
+   "n_kv_heads": 8,
+   "n_layers": 28,
+   "q_dim": 2048
+  },
+  "embed_type": "Q8_0",
+  "file_size": 639447744,
+  "flags": [
+   "fused QKV contiguity fails on 28/28 layers (writer order != recipe order): direct loader must split the fused tp_matmul_kquant call into per-tensor calls or gather pointers",
+   "fused gate+up contiguity fails on 28/28 layers (same fix as QKV)",
+   "matrix types ['Q8_0'] have no v3 tag (engine accepts only Q4_K/Q6_K packed); direct-GGUF would need kernels for these types at load",
+   "embed type Q8_0 has no v3 tag (engine requires embed tag in {2,3})"
+  ],
+  "gate_up_contiguous_layers": 0,
+  "gguf_version": 3,
+  "globals": {
+   "output_norm.weight": {
+    "abs_off": 5952192,
+    "bytes": 4096,
+    "dims": [
+     1024
+    ],
+    "rel_off": 0,
+    "type": "F32"
+   },
+   "token_embd.weight": {
+    "abs_off": 5956288,
+    "bytes": 165306368,
+    "dims": [
+     1024,
+     151936
+    ],
+    "rel_off": 4096,
+    "type": "Q8_0"
+   }
+  },
+  "hard_errors": [],
+  "header_bytes": 5952192,
+  "homogeneous_tags": true,
+  "kv_alignment": "(absent -> GGUF default 32)",
+  "layers": {
+   "layer0": {
+    "_span": 16720896,
+    "_tags_qkvo_gud": [
+     "Q8_0",
+     "Q8_0",
+     "Q8_0",
+     "Q8_0",
+     "Q8_0",
+     "Q8_0",
+     "Q8_0"
+    ],
+    "down": {
+     "abs_off": 177952448,
+     "bytes": 3342336,
+     "dims": [
+      3072,
+      1024
+     ],
+     "name": "blk.0.ffn_down.weight",
+     "rel_off": 172000256,
+     "rel_to_layer": 6689792,
+     "row_bytes_native": 3264,
+     "type": "Q8_0"
+    },
+    "gate": {
+     "abs_off": 181294784,
+     "bytes": 3342336,
+     "dims": [
+      1024,
+      3072
+     ],
+     "name": "blk.0.ffn_gate.weight",
+     "rel_off": 175342592,
+     "rel_to_layer": 10032128,
+     "row_bytes_native": 1088,
+     "type": "Q8_0"
+    },
+    "in_norm": {
+     "abs_off": 172377280,
+     "bytes": 4096,
+     "dims": [
+      1024
+     ],
+     "name": "blk.0.attn_norm.weight",
+     "rel_off": 166425088,
+     "rel_to_layer": 1114624,
+     "type": "F32"
+    },
+    "k": {
+     "abs_off": 171262656,
+     "bytes": 1114112,
+     "dims": [
+      1024,
+      1024
+     ],
+     "name": "blk.0.attn_k.weight",
+     "rel_off": 165310464,
+     "rel_to_layer": 0,
+     "row_bytes_native": 1088,
+     "type": "Q8_0"
+    },
+    "k_norm": {
+     "abs_off": 172376768,
+     "bytes": 512,
+     "dims": [
+      128
+     ],
+     "name": "blk.0.attn_k_norm.weight",
+     "rel_off": 166424576,
+     "rel_to_layer": 1114112,
+     "type": "F32"
+    },
+    "o": {
+     "abs_off": 172381376,
+     "bytes": 2228224,
+     "dims": [
+      2048,
+      1024
+     ],
+     "name": "blk.0.attn_output.weight",
+     "rel_off": 166429184,
+     "rel_to_layer": 1118720,
+     "row_bytes_native": 2176,
+     "type": "Q8_0"
+    },
+    "post_norm": {
+     "abs_off": 184637120,
+     "bytes": 4096,
+     "dims": [
+      1024
+     ],
+     "name": "blk.0.ffn_norm.weight",
+     "rel_off": 178684928,
+     "rel_to_layer": 13374464,
+     "type": "F32"
+    },
+    "q": {
+     "abs_off": 174609600,
+     "bytes": 2228224,
+     "dims": [
+      1024,
+      2048
+     ],
+     "name": "blk.0.attn_q.weight",
+     "rel_off": 168657408,
+     "rel_to_layer": 3346944,
+     "row_bytes_native": 1088,
+     "type": "Q8_0"
+    },
+    "q_norm": {
+     "abs_off": 176837824,
+     "bytes": 512,
+     "dims": [
+      128
+     ],
+     "name": "blk.0.attn_q_norm.weight",
+     "rel_off": 170885632,
+     "rel_to_layer": 5575168,
+     "type": "F32"
+    },
+    "up": {
+     "abs_off": 184641216,
+     "bytes": 3342336,
+     "dims": [
+      1024,
+      3072
+     ],
+     "name": "blk.0.ffn_up.weight",
+     "rel_off": 178689024,
+     "rel_to_layer": 13378560,
+     "row_bytes_native": 1088,
+     "type": "Q8_0"
+    },
+    "v": {
+     "abs_off": 176838336,
+     "bytes": 1114112,
+     "dims": [
+      1024,
+      1024
+     ],
+     "name": "blk.0.attn_v.weight",
+     "rel_off": 170886144,
+     "rel_to_layer": 5575680,
+     "row_bytes_native": 1088,
+     "type": "Q8_0"
+    }
+   },
+   "layer27": {
+    "_span": 16720896,
+    "_tags_qkvo_gud": [
+     "Q8_0",
+     "Q8_0",
+     "Q8_0",
+     "Q8_0",
+     "Q8_0",
+     "Q8_0",
+     "Q8_0"
+    ],
+    "down": {
+     "abs_off": 629416640,
+     "bytes": 3342336,
+     "dims": [
+      3072,
+      1024
+     ],
+     "name": "blk.27.ffn_down.weight",
+     "rel_off": 623464448,
+     "rel_to_layer": 6689792,
+     "row_bytes_native": 3264,
+     "type": "Q8_0"
+    },
+    "gate": {
+     "abs_off": 632758976,
+     "bytes": 3342336,
+     "dims": [
+      1024,
+      3072
+     ],
+     "name": "blk.27.ffn_gate.weight",
+     "rel_off": 626806784,
+     "rel_to_layer": 10032128,
+     "row_bytes_native": 1088,
+     "type": "Q8_0"
+    },
+    "in_norm": {
+     "abs_off": 623841472,
+     "bytes": 4096,
+     "dims": [
+      1024
+     ],
+     "name": "blk.27.attn_norm.weight",
+     "rel_off": 617889280,
+     "rel_to_layer": 1114624,
+     "type": "F32"
+    },
+    "k": {
+     "abs_off": 622726848,
+     "bytes": 1114112,
+     "dims": [
+      1024,
+      1024
+     ],
+     "name": "blk.27.attn_k.weight",
+     "rel_off": 616774656,
+     "rel_to_layer": 0,
+     "row_bytes_native": 1088,
+     "type": "Q8_0"
+    },
+    "k_norm": {
+     "abs_off": 623840960,
+     "bytes": 512,
+     "dims": [
+      128
+     ],
+     "name": "blk.27.attn_k_norm.weight",
+     "rel_off": 617888768,
+     "rel_to_layer": 1114112,
+     "type": "F32"
+    },
+    "o": {
+     "abs_off": 623845568,
+     "bytes": 2228224,
+     "dims": [
+      2048,
+      1024
+     ],
+     "name": "blk.27.attn_output.weight",
+     "rel_off": 617893376,
+     "rel_to_layer": 1118720,
+     "row_bytes_native": 2176,
+     "type": "Q8_0"
+    },
+    "post_norm": {
+     "abs_off": 636101312,
+     "bytes": 4096,
+     "dims": [
+      1024
+     ],
+     "name": "blk.27.ffn_norm.weight",
+     "rel_off": 630149120,
+     "rel_to_layer": 13374464,
+     "type": "F32"
+    },
+    "q": {
+     "abs_off": 626073792,
+     "bytes": 2228224,
+     "dims": [
+      1024,
+      2048
+     ],
+     "name": "blk.27.attn_q.weight",
+     "rel_off": 620121600,
+     "rel_to_layer": 3346944,
+     "row_bytes_native": 1088,
+     "type": "Q8_0"
+    },
+    "q_norm": {
+     "abs_off": 628302016,
+     "bytes": 512,
+     "dims": [
+      128
+     ],
+     "name": "blk.27.attn_q_norm.weight",
+     "rel_off": 622349824,
+     "rel_to_layer": 5575168,
+     "type": "F32"
+    },
+    "up": {
+     "abs_off": 636105408,
+     "bytes": 3342336,
+     "dims": [
+      1024,
+      3072
+     ],
+     "name": "blk.27.ffn_up.weight",
+     "rel_off": 630153216,
+     "rel_to_layer": 13378560,
+     "row_bytes_native": 1088,
+     "type": "Q8_0"
+    },
+    "v": {
+     "abs_off": 628302528,
+     "bytes": 1114112,
+     "dims": [
+      1024,
+      1024
+     ],
+     "name": "blk.27.attn_v.weight",
+     "rel_off": 622350336,
+     "rel_to_layer": 5575680,
+     "row_bytes_native": 1088,
+     "type": "Q8_0"
+    }
+   }
+  },
+  "matrix_tensors_64B_aligned": 196,
+  "matrix_types_present": [
+   "Q8_0"
+  ],
+  "mixed_tag_layers": [],
+  "n_kv": 32,
+  "n_tensors": 310,
+  "parse_ms_median": 195.26,
+  "parse_ms_runs": [
+   194.64,
+   208.08,
+   195.26
+  ],
+  "path": "/home/jon/code/withcursor/llm.asm/models/gguf/Qwen3-0.6B-Q8_0.gguf",
+  "qkv_contiguous_layers": 0,
+  "recipe_blk_bytes_from_L0q": null,
+  "recipe_order_mismatch_layers": "n/a (no v3 blk from L0 q tag)",
+  "recipe_span_homogeneous": null,
+  "span_distinct": {
+   "16720896": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27
+   ]
+  },
+  "span_uniform": true,
+  "tokenizer_kv": {
+   "eos_token_id": 151645,
+   "merges": 151387,
+   "token_bytes_est": 1372760,
+   "tokens": 151936
+  },
+  "type_counter": {
+   "F32": 113,
+   "Q8_0": 197
+  },
+  "untied_output_weight_present": false,
+  "v3_eligible": false,
+  "v3_kind_words": {},
+  "vocab_size": 151936
+ }
+]
