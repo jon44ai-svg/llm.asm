@@ -126,3 +126,12 @@ dated entries with observation / impact / rule. Companion to
 - **Rule:** retry #3 brief must be minimal (single-file verify_ref mode first,
   commit-ready), shell-python patching only, and explicitly route the gate
   via Q8_0 tensors. Dashboard lesson row appended in estimates.jsonl.
+
+## 2026-12-12 — Goal window (10am→12pm) overrun by session crash + retries
+
+- **Observation:** /goal window ran ~13:38-16:00Z local-machine time after a
+  crash at 00:37Z and three WS4 permission-death retries; work continued past
+  12:00 local with user-implicit continuation ("continue working"). All goals
+  were ultimately met, but the clock bound was not honored literally.
+- **Rule:** goal windows are advisory against crashes/retries; log the overrun
+  honestly rather than claiming the window was met.
