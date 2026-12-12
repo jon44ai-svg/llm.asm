@@ -62,7 +62,8 @@ VERSION_V3 = 3
 FLAG_TIED_EMB = 1
 FLAG_QK_NORM = 2
 FLAG_KQUANT = 8
-HEADER_SIZE = 128
+FLAG_SPECIALS = 16
+HEADER_SIZE = 256  # WS5: 128B base + specials extension (see export_weights)
 
 TAG_Q4K = 2
 TAG_Q6K = 3
@@ -310,6 +311,10 @@ def main():
             tname, dims, _ = tensor_raw_bytes(g, f"blk.{l}.{suffix}.weight")
             assert tname == "F32" and dims == nd, (f"blk.{l}.{suffix}", tname, dims)
 
+    # WS5 specials/EOS from GGUF kv (tokens index + eos/pad ids); fail loud.
+    specials = ew.resolve_specials_gguf(g.kv, vocab_size)
+    print(f"Specials: {specials}")
+
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     tok_blob = ew.build_tokenizer_blob(args.tokenizer_json, vocab_size)
 
@@ -353,8 +358,8 @@ def main():
         out.write(kinds)
         file_size = pad64(out)
 
-        flags = FLAG_TIED_EMB | FLAG_QK_NORM | FLAG_KQUANT
-        eos_1, eos_2 = 151645, 151643
+        flags = FLAG_TIED_EMB | FLAG_QK_NORM | FLAG_KQUANT | FLAG_SPECIALS
+        eos_1, eos_2 = specials["eos_1"], specials["eos_2"]
         header = struct.pack(
             "<4sIIIIIIIIIffIIIIQQQQQQ16s",
             MAGIC, VERSION_V3, dim, hidden_dim, n_layers, n_heads,
@@ -367,6 +372,7 @@ def main():
             # first 8 of the 16s are overwritten below with the offset)
             b"\x00" * 16,
         )
+        header = header + ew.pack_header_ext(specials)
         assert len(header) == HEADER_SIZE
         # patch kind-table offset into bytes 112..119
         header = header[:112] + struct.pack("<Q", off_kinds) + header[120:]

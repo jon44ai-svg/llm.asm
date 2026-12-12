@@ -695,12 +695,12 @@ run_tokens:
     lea     rax, [r13 + 2]
     cmp     rax, [rbp + CTX_MAX_SEQ]
     jae     .save_chat_pos
-    mov     edi, TOK_IM_END
+    mov     edi, [rbp + CTX_IM_END]
     mov     rsi, r13
     xor     edx, edx
     call    transformer_forward
     inc     r13
-    mov     edi, TOK_NL
+    mov     edi, [rbp + CTX_NL]
     mov     rsi, r13
     xor     edx, edx
     call    transformer_forward

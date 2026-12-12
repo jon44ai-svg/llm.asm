@@ -34,7 +34,7 @@ class AsmBinModel:
 
         hdr = struct.unpack_from("<4sIIIIIIIIIffIIIIQQQQQQ", self.buf, 0)
         assert hdr[0] == b"ASML", f"Bad magic: {hdr[0]}"
-        assert hdr[1] in (1, 2), f"Bad version: {hdr[1]}"
+        assert hdr[1] in (1, 2, 3), f"Bad version: {hdr[1]}"
         (
             self.magic,
             self.version,
@@ -60,6 +60,20 @@ class AsmBinModel:
             self.file_size,
         ) = hdr
 
+        # WS5 specials: flag-gated extension at bytes 128..155; legacy
+        # flag-clear files fall back to the Qwen3 constants (as the loader).
+        self.specials_flag = bool(self.flags & 16)
+        if self.specials_flag:
+            assert self.file_size >= 256, "flag set but file_size < 256"
+            (self.im_start, self.im_end, self.think_start, self.think_end,
+             self.nl, self.nl2) = struct.unpack_from("<6I", self.buf, 128)
+        else:
+            self.im_start, self.im_end = 151644, 151645
+            self.think_start, self.think_end = 151667, 151668
+            self.nl, self.nl2 = 198, 271
+        self.think_absent = self.think_start == 0xFFFFFFFF
+        self.nl2_absent = self.nl2 == 0xFFFFFFFF
+
         self.fp16_scales = bool(self.flags & 4) or (self.version >= 2)
         self.scale_bytes = 2 if self.fp16_scales else 4
         self.q_dim = self.n_heads * self.head_dim
@@ -68,7 +82,8 @@ class AsmBinModel:
         self._load_weights()
 
     def close(self):
-        self.layers.clear()
+        if hasattr(self, "layers"):
+            self.layers.clear()
         for attr in ("emb_q", "emb_s", "final_norm", "byte_to_tok", "tok_offsets", "ht", "ht_keys", "ht_merged", "ht_rank"):
             if hasattr(self, attr):
                 delattr(self, attr)
@@ -105,6 +120,8 @@ class AsmBinModel:
         return q, s
 
     def _load_weights(self):
+        if self.version == 3:
+            return  # packed K-quant weights; header/tokenizer only
         self.emb_q, self.emb_s = self._view_q8_0(self.off_embed, self.vocab_size, self.dim)
         self.final_norm = np.frombuffer(self.buf, dtype="<f4", count=self.dim, offset=self.off_final_norm)
         self.layers = []
@@ -174,10 +191,17 @@ class AsmBinModel:
         return toks
 
     def format_chat_prompt(self, user_prompt: str, think: bool = False) -> list[int]:
-        # <|im_start|>user\n + BPE(user_prompt) + <|im_end|>\n<|im_start|>assistant\n [+ <think>\n\n</think>\n\n]
-        ids = [151644, 872, 198] + self.encode_bpe(user_prompt) + [151645, 198, 151644, 77091, 198]
-        if not think:
-            ids += [151667, 271, 151668, 271]
+        # <|im_start|>BPE("user")\n + BPE(user) + <|im_end|>\n<|im_start|>
+        # BPE("assistant")\n [+ <think> NL2 </think> NL2] -- carried ids from
+        # the header (or legacy fallback), role words BPE-derived (mirrors
+        # tok_build_chat_prompt). Think-absent models skip the think block
+        # in both modes; nl2-absent falls back to BPE("\n\n") pieces.
+        ids = [self.im_start] + self.encode_bpe("user") + [self.nl] \
+            + self.encode_bpe(user_prompt) \
+            + [self.im_end, self.nl, self.im_start] + self.encode_bpe("assistant") + [self.nl]
+        if not think and not self.think_absent:
+            nl2 = [self.nl2] if not self.nl2_absent else self.encode_bpe("\n\n")
+            ids += [self.think_start] + nl2 + [self.think_end] + nl2
         return ids
 
     def decode(self, ids: list[int]) -> str:

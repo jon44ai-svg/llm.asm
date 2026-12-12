@@ -38,7 +38,7 @@
 %define STAT_SIZE           144
 %define STAT_ST_SIZE        48
 
-; --- .asmbin Header Offsets (128 bytes) ---
+; --- .asmbin Header Offsets (128 bytes base; WS5 extension to 256) ---
 %define ASMBIN_MAGIC        0x4C4D5341  ; "ASML"
 %define ASMBIN_VERSION      1
 %define ASMBIN_VERSION_V2   2
@@ -47,6 +47,10 @@
 %define HDR_FLAG_QK_NORM    2
 %define HDR_FLAG_FP16_SCALES 4
 %define HDR_FLAG_KQUANT     8           ; v3: native Q4_K/Q6_K (see matmul.asm v3)
+%define HDR_FLAG_SPECIALS   16          ; WS5: header extension bytes 128..155
+                                        ; carry {im_start,im_end,think_start,
+                                        ; think_end,nl,nl2} u32; EOS stays at
+                                        ; HDR_EOS_1/2. Absent id = 0xFFFFFFFF.
 
 %define HDR_MAGIC           0
 %define HDR_VERSION         4
@@ -88,6 +92,20 @@
                                    ; field 0 as "use byte-0 tag" for dispatch and
                                    ; stride. Legacy 2/3 files are unaffected.
 
+; --- WS5 header extension (bytes 128..155, gated by HDR_FLAG_SPECIALS) ---
+; Written only when the flag is set; legacy v1/v2/v3 files are flag-clear and
+; the loader falls back to the TOK_* Qwen3 constants below. Bytes 156..255 are
+; reserved zero. EOS ids are NOT duplicated here (HDR_EOS_1/2 at 48..55).
+%define HDR_SPECIALS_IM_START   128     ; u32 <|im_start|>   (required, < vocab)
+%define HDR_SPECIALS_IM_END     132     ; u32 <|im_end|>     (required, < vocab, != im_start)
+%define HDR_SPECIALS_THINK_START 136    ; u32 <think>        (0xFFFFFFFF = absent)
+%define HDR_SPECIALS_THINK_END  140     ; u32 </think>       (0xFFFFFFFF = absent; both-or-neither)
+%define HDR_SPECIALS_NL         144     ; u32 newline piece  (required, < vocab)
+%define HDR_SPECIALS_NL2        148     ; u32 "\n\n" piece   (0xFFFFFFFF = absent)
+%define HDR_SPECIALS_FLAGS      152     ; u32 reserved (0 this revision)
+%define HDR_SPECIALS_SIZE       256     ; required file_size when flag set
+%define TOK_ABSENT              0xFFFFFFFF
+
 ; --- Tokenizer Section Header Offsets (relative to base + off_tokenizer) ---
 %define TOKH_OFF_B2T        0
 %define TOKH_OFF_OFFSETS    8
@@ -125,7 +143,7 @@
 %define HT_SLOT_MASK        524287
 %define HT_BYTES            8388608          ; (HT_SLOT_MASK+1) * 16
 
-; --- Runtime Context Struct (g_ctx, 256 bytes in .bss) ---
+; --- Runtime Context Struct (g_ctx, CTX_SIZE bytes in .bss) ---
 %define CTX_MMAP_BASE       0
 %define CTX_MMAP_SIZE       8
 %define CTX_ARENA_BASE      16
@@ -185,4 +203,14 @@
                                         ;         1 = v3 K-quant (Q4_K/Q6_K)
 %define CTX_EMB_TAG         396         ; uint32 embed type tag (v3)
 %define CTX_LAY_KINDS       400         ; ptr: per-layer uint16 matrix-tag words (v3)
-%define CTX_SIZE            408
+; WS5 specials (appended at the then-current CTX_SIZE; WS4 CTX_QK_NORM will
+; take the slot at 408 first if it merges first -- coordinator shifts these
+; mechanically, both append-only). Always populated by the loader: carried
+; header ids when HDR_FLAG_SPECIALS is set, else the TOK_* Qwen3 constants.
+%define CTX_IM_START        408         ; uint32 <|im_start|>
+%define CTX_IM_END          412         ; uint32 <|im_end|>
+%define CTX_THINK_START     416         ; uint32 <think> (TOK_ABSENT = none)
+%define CTX_THINK_END       420         ; uint32 </think> (TOK_ABSENT = none)
+%define CTX_NL              424         ; uint32 newline piece
+%define CTX_NL2             428         ; uint32 "\n\n" piece (TOK_ABSENT = none)
+%define CTX_SIZE            432
