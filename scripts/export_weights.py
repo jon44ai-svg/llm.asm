@@ -134,7 +134,18 @@ def build_tokenizer_blob(tok_json_path: str, vocab_size: int) -> bytes:
     u2b = {v: k for k, v in b2u.items()}
 
     # 1. byte_to_tok[256]
-    byte_to_tok = np.array([vocab[b2u[b]] for b in range(256)], dtype=np.uint32)
+    # Some vocabs (e.g. SmolLM2-360M) omit single-byte tokens for bytes that
+    # never occur in training text (invalid standalone UTF-8: 0xC0/0xC1/
+    # 0xF5-0xFF and unused controls). The runtime table needs all 256 slots;
+    # map missing bytes to the vocab's <|endoftext|> id (0 for SmolLM2), which
+    # is unreachable from valid UTF-8 prompts. Fail loud if it is absent too.
+    _fallback = vocab.get("<|endoftext|>", 0)
+    _missing = [b for b in range(256) if b2u[b] not in vocab]
+    if _missing:
+        assert _fallback in vocab.values(), "byte_to_tok fallback <|endoftext|> not in vocab"
+        print(f"Tokenizer: {len(_missing)} byte(s) without a vocab token "
+              f"({[hex(b) for b in _missing]}); mapping to id {_fallback}")
+    byte_to_tok = np.array([vocab.get(b2u[b], _fallback) for b in range(256)], dtype=np.uint32)
 
     # 2. Raw decoded UTF-8 byte string for every token ID 0..vocab_size-1
     tok_raw = [b""] * vocab_size
@@ -377,7 +388,11 @@ def export_model(model_dir: str, out_path: str, max_seq_len: int = 4096, scale_d
     n_layers = int(cfg["num_hidden_layers"])
     n_heads = int(cfg["num_attention_heads"])
     n_kv_heads = int(cfg["num_key_value_heads"])
-    head_dim = int(cfg["head_dim"])
+    if "head_dim" in cfg:
+        head_dim = int(cfg["head_dim"])
+    else:  # Llama/Qwen2 omit head_dim: derive hidden_size / num_attention_heads
+        assert dim % n_heads == 0, f"hidden_size {dim} not divisible by num_attention_heads {n_heads}"
+        head_dim = dim // n_heads
     vocab_size = int(cfg["vocab_size"])
     rms_norm_eps = float(cfg["rms_norm_eps"])
     rope_theta = float(cfg["rope_theta"])
@@ -395,6 +410,16 @@ def export_model(model_dir: str, out_path: str, max_seq_len: int = 4096, scale_d
     st_path = os.path.join(model_dir, "model.safetensors")
     tok_path = os.path.join(model_dir, "tokenizer.json")
     hdr, data_offset = load_safetensors_header(st_path)
+
+    # Tensor-probe QK-Norm presence (ground truth; hdr is already loaded).
+    _qk0 = "model.layers.0.self_attn.q_norm.weight" in hdr
+    _qk1 = "model.layers.0.self_attn.k_norm.weight" in hdr
+    assert _qk0 == _qk1, f"layer0 q/k norm presence disagree: q={_qk0} k={_qk1}"
+    has_qk_norm = _qk0
+    if has_qk_norm and n_layers > 1:
+        assert f"model.layers.{n_layers - 1}.self_attn.q_norm.weight" in hdr, "last layer q_norm missing (non-uniform QK-Norm)"
+        assert f"model.layers.{n_layers - 1}.self_attn.k_norm.weight" in hdr, "last layer k_norm missing (non-uniform QK-Norm)"
+    print(f"QK-Norm: {'present' if has_qk_norm else 'absent'} (tensor-probe on layer 0)")
 
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     tok_blob = build_tokenizer_blob(tok_path, vocab_size)
@@ -428,20 +453,19 @@ def export_model(model_dir: str, out_path: str, max_seq_len: int = 4096, scale_d
             layer_start = pad64(out)
             prefix = f"model.layers.{l}"
 
-            # 4 FP32 norm vectors
+            # FP32 norm vectors (q/k only when the checkpoint has QK-Norm)
             in_norm = read_tensor_f32(sf, hdr, data_offset, f"{prefix}.input_layernorm.weight")
-            q_norm = read_tensor_f32(sf, hdr, data_offset, f"{prefix}.self_attn.q_norm.weight")
-            k_norm = read_tensor_f32(sf, hdr, data_offset, f"{prefix}.self_attn.k_norm.weight")
             post_norm = read_tensor_f32(sf, hdr, data_offset, f"{prefix}.post_attention_layernorm.weight")
-
             assert in_norm.shape == (dim,)
-            assert q_norm.shape == (head_dim,)
-            assert k_norm.shape == (head_dim,)
             assert post_norm.shape == (dim,)
-
             out.write(in_norm.astype("<f4").tobytes())
-            out.write(q_norm.astype("<f4").tobytes())
-            out.write(k_norm.astype("<f4").tobytes())
+            if has_qk_norm:
+                q_norm = read_tensor_f32(sf, hdr, data_offset, f"{prefix}.self_attn.q_norm.weight")
+                k_norm = read_tensor_f32(sf, hdr, data_offset, f"{prefix}.self_attn.k_norm.weight")
+                assert q_norm.shape == (head_dim,)
+                assert k_norm.shape == (head_dim,)
+                out.write(q_norm.astype("<f4").tobytes())
+                out.write(k_norm.astype("<f4").tobytes())
             out.write(post_norm.astype("<f4").tobytes())
 
             # 7 Q8_0 projection matrices in fixed order
@@ -477,8 +501,11 @@ def export_model(model_dir: str, out_path: str, max_seq_len: int = 4096, scale_d
         out.write(final_norm.astype("<f4").tobytes())
         file_size = pad64(out)
 
-        # Write 256-byte header (128B base + WS5 specials extension)
-        flags = (FLAG_TIED_EMB if tie_emb else 0) | FLAG_QK_NORM | (FLAG_FP16_SCALES if use_fp16 else 0) | FLAG_SPECIALS
+        # Write 256-byte header (128B base + WS5 specials extension).
+        # QK-Norm flag is tensor-probed (WS4): Llama-arch checkpoints without
+        # q/k norms (e.g. SmolLM2) clear FLAG_QK_NORM; specials resolver
+        # (WS5) supplies the per-model ids/eos regardless.
+        flags = (FLAG_TIED_EMB if tie_emb else 0) | (FLAG_QK_NORM if has_qk_norm else 0) | (FLAG_FP16_SCALES if use_fp16 else 0) | FLAG_SPECIALS
         eos_1 = specials["eos_1"]
         eos_2 = specials["eos_2"]
         header = struct.pack(
@@ -513,7 +540,7 @@ def export_model(model_dir: str, out_path: str, max_seq_len: int = 4096, scale_d
 
     dt = time.time() - t0
     print(f"\nExport complete: {out_path}")
-    print(f"  Format       : .asmbin v{version} (scale_dtype={scale_dtype}, flags=0x{flags:x})")
+    print(f"  Format       : .asmbin v{version} (scale_dtype={scale_dtype}, flags=0x{flags:x}, qk_norm={'present' if (flags & FLAG_QK_NORM) else 'absent'})")
     print(f"  Total size   : {file_size:,} bytes ({file_size / (1024**2):.2f} MiB)")
     print(f"  off_tokenizer: {off_tokenizer:,}")
     print(f"  off_embed    : {off_embed:,}")

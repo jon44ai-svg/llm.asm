@@ -159,6 +159,11 @@ model_init:
     mov     edi, ecx
     call    matmul_set_fp16
 .ver_done:
+    ; QK-Norm presence (HDR_FLAG_QK_NORM) -> CTX_QK_NORM for recipe/3c gates.
+    xor     ecx, ecx
+    test    dword [r15 + HDR_FLAGS], HDR_FLAG_QK_NORM
+    setnz   cl
+    mov     [rbx + CTX_QK_NORM], ecx
 
     mov     [rbx + CTX_MMAP_BASE], r15
     mov     [rbx + CTX_MMAP_SIZE], r14
@@ -540,8 +545,11 @@ model_init:
     ; Minimum one-layer payload (pad64 is a no-op when row strides are 64-aligned).
     mov     r11, [rbx + CTX_DIM]
     add     r11, r11
+    cmp     dword [rbx + CTX_QK_NORM], 0
+    je      .minpay_norms_done
     add     r11, [rbx + CTX_HEAD_DIM]
     add     r11, [rbx + CTX_HEAD_DIM]
+.minpay_norms_done:
     shl     r11, 2
     mov     rax, [rbx + CTX_Q_DIM]
     mul     r9
@@ -933,13 +941,20 @@ transformer_forward:
     mov     [rsp + 24], rax             ; in_norm
     mov     rcx, [rbx + CTX_DIM]
     shl     rcx, 2
-    add     rax, rcx
+    add     rax, rcx                    ; rax = in_norm + dim*4
+    cmp     dword [rbx + CTX_QK_NORM], 0
+    je      .no_qk_recipe
     mov     [rsp + 32], rax             ; q_norm
     mov     rcx, [rbx + CTX_HEAD_DIM]
     shl     rcx, 2
     add     rax, rcx
     mov     [rsp + 40], rax             ; k_norm
     add     rax, rcx
+    jmp     .recipe_post_done
+.no_qk_recipe:
+    mov     qword [rsp + 32], 0         ; unused when 3c is gated off
+    mov     qword [rsp + 40], 0
+.recipe_post_done:
     mov     [rsp + 48], rax             ; post_norm
     mov     rcx, [rbx + CTX_DIM]
     shl     rcx, 2
@@ -1070,6 +1085,8 @@ transformer_forward:
 .qkv_done:
 
     ; --- 3c. Qwen3 QK-Norm (RMSNorm per head over head_dim, in-place) ---
+    cmp     dword [rbx + CTX_QK_NORM], 0
+    je      .knorm_done
     mov     r12, [rbx + CTX_BUF_Q]
     mov     r13, [rbx + CTX_N_HEADS]
     mov     r14, [rbx + CTX_HEAD_DIM]
