@@ -28,8 +28,8 @@ STATUS = {
  "ws9": ("Qwen3.8/Qwen4 gate", "collected · NO-GO verdict"),
  "ws10": ("Docs consolidation", "MERGED 422208b"),
  "ws2": ("K-quants impl", "MERGED 90003c8 · unit-proven vs ggml-exact oracle; tok/s unmeasured (host busy)"),
- "ws4": ("No-QK-norm impl", "impl retry #3 running (shell-only, Q8_0 gate route)"),
- "ws5": ("Specials/EOS impl", "running (8 files modified)"),
+ "ws4": ("No-QK-norm impl", "MERGED 580242f · SmolLM2 gate PASS (legacy-exact, chat smoke ok)"),
+ "ws5": ("Specials/EOS impl", "MERGED 8afcf8c · Qwen3 byte-identity gate PASS"),
  "ws6": ("GGUF loader probe", "collected · packed-v3 29/35 provisional"),
 }
 WAVE = {"ws1": 1, "ws8": 1, "ws3": 1, "ws7": 1, "ws9": 1, "ws10": 1,
@@ -63,7 +63,7 @@ USAGE = {
  "ws9": (1205509, 30, 1775524, "ember-free", None, None, None, 0.34),
  "ws10": (367580, 11, 383176, "ember-free", None, None, None, 0.10),
  "ws2": (20772381, 140, 2881818, "ember-free", None, None, None, 5.79),
- "ws4": (938437, 18, 496213, "ember-free-FAILED", None, None, None, 0.26),
+ "ws4": (10061044, 119, 3227076, "ember-free", None, None, None, 2.81),
  "ws5": (11086352, 101, 2904622, "ember-free", None, None, None, 3.09),
  "ws6": (2328368, 43, 2607351, "ember-free", None, None, None, 0.65),
 }
