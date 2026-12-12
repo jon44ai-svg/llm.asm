@@ -17,7 +17,17 @@
       "mcp__codegraph__codegraph_explore",
       "read_file:~/.commandcode/worktrees/llm.asm/**",
       "write_file:~/.commandcode/worktrees/llm.asm/**",
-      "edit_file:~/.commandcode/worktrees/llm.asm/**"
+      "edit_file:~/.commandcode/worktrees/llm.asm/**",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git merge:*)",
+      "Bash(git worktree:*)",
+      "Bash(git branch:*)",
+      "Bash(git rev-parse:*)",
+      "Bash(git show:*)"
     ],
     "deny": [],
     "defaultMode": "default"
