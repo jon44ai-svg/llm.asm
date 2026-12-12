@@ -135,3 +135,14 @@ dated entries with observation / impact / rule. Companion to
   were ultimately met, but the clock bound was not honored literally.
 - **Rule:** goal windows are advisory against crashes/retries; log the overrun
   honestly rather than claiming the window was met.
+
+## 2026-12-12 — Repeated `.gitignore` `data/` swallow (coordinator, self-inflicted)
+
+- **Observation:** bare `data/` in `.gitignore` matched
+  `docs/cpu-inference/data/` at any depth, so every Wave 3 report needed
+  `git add -f` and two audit reports were left untracked. The coordinator
+  repeated the force-add workaround instead of fixing the rule (the user
+  flagged the repetition).
+- **Rule:** when a workaround repeats, fix the root cause the same session.
+  `data/` is now `/data/` (root-anchored). Verify with `git check-ignore -v`
+  after any ignore change.

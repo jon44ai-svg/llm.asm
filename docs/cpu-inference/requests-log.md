@@ -229,3 +229,11 @@ work; and a top-5 llmasm-vs-llama.cpp comparison tab. Follow-up correction:
 "put the results in a file" — all dashboard data must live in JSON files under
 `docs/cpu-inference/progress/`, never hardcoded in the app. Dispatched as
 WS11–WS15 (see `future-waves-3.md`).
+
+### 2026-12-12 — Wave 4 request: native support for all wanted models
+
+User: "i want to improve the llmasm to support all the models i wanted natively."
+Plan: `engine-extension-plan.md` (WS20-27): mixed-kind loader, LFM2 hybrid conv
+blocks, Gemma3 SWA/norms, MiniCPM5, Qwen3.5, plus Q4_K INT8 speed kernel and
+FAST_Q8 divergence bisect. Dispatched WS26 (mixed-kind design) + WS24
+(MiniCPM5 investigation) immediately; implementation follows their designs.
