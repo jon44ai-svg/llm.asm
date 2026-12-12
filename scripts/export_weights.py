@@ -134,7 +134,18 @@ def build_tokenizer_blob(tok_json_path: str, vocab_size: int) -> bytes:
     u2b = {v: k for k, v in b2u.items()}
 
     # 1. byte_to_tok[256]
-    byte_to_tok = np.array([vocab[b2u[b]] for b in range(256)], dtype=np.uint32)
+    # Some vocabs (e.g. SmolLM2-360M) omit single-byte tokens for bytes that
+    # never occur in training text (invalid standalone UTF-8: 0xC0/0xC1/
+    # 0xF5-0xFF and unused controls). The runtime table needs all 256 slots;
+    # map missing bytes to the vocab's <|endoftext|> id (0 for SmolLM2), which
+    # is unreachable from valid UTF-8 prompts. Fail loud if it is absent too.
+    _fallback = vocab.get("<|endoftext|>", 0)
+    _missing = [b for b in range(256) if b2u[b] not in vocab]
+    if _missing:
+        assert _fallback in vocab.values(), "byte_to_tok fallback <|endoftext|> not in vocab"
+        print(f"Tokenizer: {len(_missing)} byte(s) without a vocab token "
+              f"({[hex(b) for b in _missing]}); mapping to id {_fallback}")
+    byte_to_tok = np.array([vocab.get(b2u[b], _fallback) for b in range(256)], dtype=np.uint32)
 
     # 2. Raw decoded UTF-8 byte string for every token ID 0..vocab_size-1
     tok_raw = [b""] * vocab_size
