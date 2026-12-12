@@ -1,0 +1,25 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./.commandcode/hooks/verify-complete.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "mcp__codegraph__codegraph_explore",
+      "read_file:~/.commandcode/worktrees/llm.asm/**",
+      "write_file:~/.commandcode/worktrees/llm.asm/**",
+      "edit_file:~/.commandcode/worktrees/llm.asm/**"
+    ],
+    "deny": [],
+    "defaultMode": "default"
+  }
+}
