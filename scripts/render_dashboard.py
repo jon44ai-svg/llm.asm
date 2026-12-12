@@ -28,10 +28,40 @@ STATUS = {
  "ws9": ("Qwen3.8/Qwen4 gate", "collected · NO-GO verdict"),
  "ws10": ("Docs consolidation", "MERGED 422208b"),
  "ws2": ("K-quants impl", "MERGED 90003c8 · unit-proven vs ggml-exact oracle; tok/s unmeasured (host busy)"),
- "ws4": ("No-QK-norm impl", "running bg-14 (impl retry, shell-only)"),
- "ws5": ("Specials/EOS impl", "running bg-15 (impl)"),
+ "ws4": ("No-QK-norm impl", "impl retry #3 running (shell-only, Q8_0 gate route)"),
+ "ws5": ("Specials/EOS impl", "running (8 files modified)"),
  "ws6": ("GGUF loader probe", "collected · packed-v3 29/35 provisional"),
 }
+WAVE = {"ws1": 1, "ws8": 1, "ws3": 1, "ws7": 1, "ws9": 1, "ws10": 1,
+        "ws2": "2-prep→impl", "ws4": "2-prep→impl", "ws5": "2-prep→impl", "ws6": "2-probe"}
+WSDEF = {
+ "ws1": "Native Q4_K v3 kernel finish + exporter + oracle verify; freezes the format",
+ "ws8": "Bench MCP 120s/model budget allocator + load gate",
+ "ws3": "IQ1/IQ2/IQ3/TQ codebook dequantizer prototype (Python oracle)",
+ "ws7": "LoRA merge-at-export vs runtime spike",
+ "ws9": "Qwen3.8/Qwen4 hardware/gate checks + arch delta",
+ "ws10": "Documentation consolidation + requests log",
+ "ws2": "Q5_K/Q2_K/Q3_K kernels (same pattern as Q4_K)",
+ "ws4": "No-QK-norm Llama branch (SmolLM2/Qwen2.5 layout)",
+ "ws5": "Per-model specials/EOS ids in .asmbin header",
+ "ws6": "Direct-GGUF loader vs packed-v3 decision",
+}
+# Delegate-reported usage from delivery reports (total_tokens as reported;
+# input/output/cache split is only in the parent-session transcript, which
+# is coordinator turns — per-delegate split is not recorded, shown as total).
+# Format: (total_tokens k-scaled by renderer, tool_uses, duration_ms)
+USAGE = {
+ "ws1": (12337829, 119, 2986864), "ws8": (1065843, 29, 2066824),
+ "ws3": (4440155, 54, 2681740), "ws7": (1701208, 34, 2137116),
+ "ws9": (1205509, 30, 1775524), "ws10": (367580, 11, 383176),
+ "ws2": (20772381, 140, 2881818), "ws4": (938437, 18, 496213),
+ "ws5": (3096830, 41, 2597483), "ws6": (2328368, 43, 2607351),
+}
+def fmtk(n):
+    n = float(n or 0)
+    if n >= 1_000_000: return f"{n/1_000_000:.2f}M"
+    if n >= 1_000: return f"{n/1_000:.1f}k"
+    return f"{n:.0f}"
 # Done is derived from data (an `actual` row exists), never from done_frac on
 # the latest row — lesson rows carry done_frac=None and must not un-done work.
 
@@ -86,12 +116,28 @@ def main():
         p90 = remain * factor; p90s.append(p90)
         pct = 100 if done else min(99, int(elapsed / max(1, (r.get("est_min_p50") or 30)) * 100))
         color = "#2ecc71" if done else "#f9a825"
-        cards.append(f"""<div class="card" style="border-left:4px solid {color}"><h3>{ws.upper()} · {html.escape(title)}</h3>
+        wrows = [x for x in rows if x["ws"] == ws]
+        started = min((x.get("started_at") or "—") for x in wrows) if wrows else "—"
+        stopped = r.get("ts", "—") if done else "running"
+        tot, tools, durms = USAGE.get(ws, (0, 0, 0))
+        cards.append(f"""<div class="card" style="border-left:4px solid {color}"><h3>{ws.upper()} · {html.escape(title)} <span class="wave">Wave {WAVE[ws]}</span></h3>
 <div class="sub">{html.escape(state)} · class {cls}</div>
+<div class="def">{html.escape(WSDEF[ws])}</div>
 <div class="bar"><div class="fill" style="width:{pct}%;background:{color}"></div></div>
-<div class="nums"><span>{pct}%</span><span>p50 left {remain:.0f}m</span><b>p90 left {p90:.0f}m</b></div>
+<div class="nums"><span>{pct}%</span><span>run {elapsed:.0f}m</span><span>p50 left {remain:.0f}m</span><b>p90 left {p90:.0f}m</b></div>
+<div class="meta">start {html.escape(started)} · stop {html.escape(stopped)} · tokens {fmtk(tot)} total · {tools} tool uses · {durms/60000:.1f}m wall</div>
 <div class="note">{html.escape((r.get('note') or '')[:220])}</div>
 <div class="est">Bayes x{factor:.2f} (mu={mu:.2f}, var={var:.2f}, n={n} pooled actuals)</div></div>""")
+    # Token-usage panels: per-agent bars + program totals (delegate-reported).
+    tok_rows = sorted(((ws, USAGE[ws][0], USAGE[ws][1], USAGE[ws][2]) for ws in ORDER if ws in USAGE),
+                      key=lambda t: -t[1])
+    maxtok = tok_rows[0][1] if tok_rows else 1
+    tot_tok = sum(t[1] for t in tok_rows); tot_tools = sum(t[2] for t in tok_rows); tot_wall = sum(t[3] for t in tok_rows)
+    tok_html = "".join(
+        f'<div class="tokrow"><span class="tokws">{ws.upper()}</span>'
+        f'<div class="tokbar"><div class="tokfill" style="width:{100*t/mx:.0f}%"></div></div>'
+        f'<span class="tokval"><b>{fmtk(t)}</b> tok · {tools} tools · {dur/60000:.1f}m</span></div>'
+        for ws, t, tools, dur in tok_rows for mx in [maxtok])
     act_html = "".join(
         f"<li><b>{html.escape(str(r['ws']).upper())}</b> actual {r['actual_min']:.0f}m vs p50 {r.get('est_min_p50')}m "
         f"(err {r.get('est_error')}) — {html.escape(r.get('error_cause') or '')}: {html.escape((r.get('note') or '')[:180])}</li>"
@@ -101,10 +147,22 @@ def main():
         f"<li><b>{html.escape(str(r['ws']).upper())}</b> [{html.escape(r.get('error_cause') or '')}] {html.escape((r.get('note') or '')[:260])}</li>"
         for r in les[-8:]) or "<li>none yet</li>"
     page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>llm.asm 10-agent program — live dashboard</title>
-<style>body{{font-family:system-ui,sans-serif;margin:24px;background:#0f1115;color:#e6e6e6}}h1{{font-size:20px}}.grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}}.card{{background:#1a1d24;border:1px solid #2b2f3a;border-radius:10px;padding:14px}}.card h3{{margin:0 0 4px;font-size:15px}}.sub{{color:#9aa3b2;font-size:12px;margin-bottom:8px}}.bar{{height:8px;background:#2b2f3a;border-radius:4px;overflow:hidden;margin:8px 0}}.fill{{height:100%}}.nums{{display:flex;gap:12px;font-size:12px;flex-wrap:wrap}}.note{{font-size:13px;margin:8px 0}}.est{{font-size:11px;color:#9aa3b2}}section{{margin-top:22px}}li{{margin:4px 0;font-size:13px}}.big{{font-size:15px}}</style></head>
+<style>body{{font-family:system-ui,sans-serif;margin:24px;background:#0f1115;color:#e6e6e6}}h1{{font-size:20px}}.grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}}.card{{background:#1a1d24;border:1px solid #2b2f3a;border-radius:10px;padding:14px}}.card h3{{margin:0 0 4px;font-size:15px}}.wave{{background:#2b2f3a;border-radius:4px;padding:1px 6px;font-size:11px;color:#9aa3b2}}.sub{{color:#9aa3b2;font-size:12px;margin-bottom:8px}}.def{{font-size:12px;color:#c8d0dc;margin-bottom:6px}}.bar{{height:8px;background:#2b2f3a;border-radius:4px;overflow:hidden;margin:8px 0}}.fill{{height:100%}}.nums{{display:flex;gap:12px;font-size:12px;flex-wrap:wrap}}.meta{{font-size:11px;color:#9aa3b2;margin-top:4px}}.tokrow{{display:flex;align-items:center;gap:10px;margin:5px 0;font-size:12px}}.tokws{{width:44px;font-weight:700}}.tokbar{{flex:1;height:12px;background:#2b2f3a;border-radius:6px;overflow:hidden}}.tokfill{{height:100%;background:#4f9cf9}}.tokval{{width:230px;color:#c8d0dc}}.note{{font-size:13px;margin:8px 0}}.est{{font-size:11px;color:#9aa3b2}}section{{margin-top:22px}}li{{margin:4px 0;font-size:13px}}.big{{font-size:15px}}table{{border-collapse:collapse;font-size:13px}}td,th{{border:1px solid #2b2f3a;padding:5px 10px;text-align:left}}</style></head>
 <body><h1>llm.asm — 10-agent worktree program · live dashboard</h1>
 <p class="big">Done/collected: <b>{10-running}/10</b> · Running/queued: <b>{running}</b> · Remaining p90 sum: <b>{sum(p90s):.0f} min</b> · Updated {now.isoformat()} UTC · Source: <code>docs/cpu-inference/progress/estimates.jsonl</code> ({len(rows)} rows, {len(actuals)} actuals) · Renderer: <code>scripts/render_dashboard.py</code></p>
 <div class="grid">{''.join(cards)}</div>
+<section><h2>Definitions</h2><table><tr><th>Wave</th><th>Meaning</th></tr>
+<tr><td>1</td><td>Disjoint workstreams dispatched first (kernel freeze WS1 + bench/docs/probes); no shared hot-file edits</td></tr>
+<tr><td>2-prep→impl</td><td>Prep/design phase ran in parallel; implementation unlocked only after WS1 merge froze the v3 format</td></tr>
+<tr><td>2-probe</td><td>Decision/probe deliverable; final call ratified after WS1 freeze</td></tr>
+<tr><td>p50 / p90</td><td>Median / pessimistic (90%) remaining minutes. p90 = p50_left × Bayes factor exp(mu+1.28·sqrt(var+s0²/(n+1)))</td></tr>
+<tr><td>run time</td><td>Delegate-reported elapsed_min only — machine-off / crash-dead wall-clock never counts</td></tr>
+<tr><td>tokens</td><td>Delegate-reported total_tokens from delivery reports, auto-scaled (k under 1M, M above). Input/output/cache split lives in the parent-session transcript (coordinator turns), not per-delegate — shown as total only, never invented</td></tr>
+<tr><td>done</td><td>An <code>actual</code> row exists for the workstream (lesson rows never un-done it)</td></tr></table>
+<table style="margin-top:10px"><tr><th>WS</th><th>Definition</th></tr>{''.join(f'<tr><td>{w.upper()} (Wave {WAVE[w]})</td><td>{html.escape(WSDEF[w])}</td></tr>' for w in ORDER)}</table></section>
+<section><h2>Token usage by agent</h2>
+<p class="big">Program total: <b>{fmtk(tot_tok)} tokens</b> · <b>{tot_tools} tool uses</b> · <b>{tot_wall/60000:.0f} min wall</b> (delegate-reported totals; k under 1M, M above)</p>
+{tok_html}</section>
 <section><h2>Actuals — how wrong were we, and why ({len(actuals)})</h2><ul>{act_html}</ul></section>
 <section><h2>Shared lessons</h2><ul>{les_html}</ul>
 <p>Protocol: <code>docs/cpu-inference/progress/dashboard-format.md</code>. Setbacks: <code>docs/cpu-inference/setbacks-log.md</code>.</p></section>
