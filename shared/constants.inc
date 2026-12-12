@@ -80,6 +80,13 @@
                                    ; Tags: 0/1=Q8_0 split rows (activations by
                                    ;       build FAST_Q8), 2=Q4_K packed,
                                    ;       3=Q6_K packed. 120..127 zero.
+                                   ; WS2 extension (additive, frozen-compatible):
+                                   ; tags 4=Q5_K, 5=Q2_K, 6=Q3_K packed do not fit
+                                   ; the 2-bit layer fields, so WS2 homogeneous
+                                   ; files carry the tag ONLY in byte 0 and write
+                                   ; every layer word as 0x0000; loader treats
+                                   ; field 0 as "use byte-0 tag" for dispatch and
+                                   ; stride. Legacy 2/3 files are unaffected.
 
 ; --- Tokenizer Section Header Offsets (relative to base + off_tokenizer) ---
 %define TOKH_OFF_B2T        0

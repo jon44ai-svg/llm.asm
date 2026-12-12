@@ -207,7 +207,7 @@ def dequant_q5_k(raw, total):
     out = np.empty((nb, 256), dtype=np.float32)
     u1, u2 = 1, 2
     for blk in range(4):
-        segl = ql[:, blk*32:(blk+1)*32]; segh = qh[:, blk*32:(blk+1)*32]
+        segl = ql[:, blk*32:(blk+1)*32]; segh = qh  # qh is 32B wide total; ggml re-reads qh[l] each 64-group, u1/u2 select the bit
         lo = (segl & 15) + np.where((segh & u1) != 0, 16, 0)
         hi = ((segl >> 4) & 15) + np.where((segh & u2) != 0, 16, 0)
         i0, i1 = 2*blk, 2*blk+1
@@ -279,8 +279,11 @@ def dequant_q3_k(raw, total):
     scb = b[:, 96:108].copy()
     d = _fp16x2(b[:, 108:110]).reshape(nb)
     # canonical aux[4] shuffle (ggml): aux as 4x u32 words from scales[12]
-    aux = np.frombuffer(scb.tobytes(), dtype='<u4').astype(np.int32).reshape(nb, 4).copy()
-    kmask1 = np.int32(0x03030303); kmask2 = np.int32(0x0f0f0f0f)
+    # 12 scale bytes = 3 uint32 words/block; ggml aux[3] starts zero-padded
+    # (memcpy of 12 bytes into aux[4] -- word 3 is written by the shuffle).
+    aux = np.zeros((nb, 4), dtype=np.uint32)
+    aux[:, :3] = np.frombuffer(scb.tobytes(), dtype='<u4').astype(np.uint32).reshape(nb, 3)
+    kmask1 = np.uint32(0x03030303); kmask2 = np.uint32(0x0f0f0f0f)
     tmp = aux[:, 2].copy()
     aux[:, 2] = ((aux[:, 0] >> 4) & kmask2) | (((tmp >> 4) & kmask1) << 4)
     aux[:, 3] = ((aux[:, 1] >> 4) & kmask2) | (((tmp >> 6) & kmask1) << 4)
@@ -294,7 +297,7 @@ def dequant_q3_k(raw, total):
         for j in range(4):
             dl = d * scales[:, is_]; is_ += 1
             base = n*128 + j*32
-            qseg = qs[:, n*32:(n*32+32)]; hseg = hm[:, n*32:(n*32+32)]
+            qseg = qs[:, n*32:(n*32+32)]; hseg = hm  # hm is 32B wide total (ggml hm+=32/half re-reads next block -- not reproduced)
             sub = np.where((hseg[:, :16] & m) != 0, 0, 4)
             out[:, base:base+16] = dl[:, None] * (((qseg[:, :16] >> shift) & 3).astype(np.float32) - sub.astype(np.float32))
             dl2 = d * scales[:, is_]; is_ += 1

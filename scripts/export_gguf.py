@@ -66,7 +66,11 @@ HEADER_SIZE = 128
 
 TAG_Q4K = 2
 TAG_Q6K = 3
-BLK_BYTES = {TAG_Q4K: 144, TAG_Q6K: 210}
+TAG_Q5K = 4
+TAG_Q2K = 5
+TAG_Q3K = 6
+BLK_BYTES = {TAG_Q4K: 144, TAG_Q6K: 210, TAG_Q5K: 176, TAG_Q2K: 84, TAG_Q3K: 110}
+TYPE_TO_TAG = {"Q4_K": TAG_Q4K, "Q6_K": TAG_Q6K, "Q5_K": TAG_Q5K, "Q2_K": TAG_Q2K, "Q3_K": TAG_Q3K}
 
 
 def align64(n):
@@ -96,6 +100,12 @@ def tensor_raw_bytes(gguf, name):
         nbytes = total // 256 * 144
     elif tname == "Q6_K":
         nbytes = total // 256 * 210
+    elif tname == "Q5_K":
+        nbytes = total // 256 * 176
+    elif tname == "Q2_K":
+        nbytes = total // 256 * 84
+    elif tname == "Q3_K":
+        nbytes = total // 256 * 110
     else:
         raise ValueError(f"{name}: unsupported GGUF type {tname} for v3 export")
     return tname, dims, nbytes
@@ -118,7 +128,7 @@ def copy_tensor_maybe_requant(out, gguf, name, requantize_q4k):
     tname, dims, _nb = tensor_raw_bytes(gguf, name)
     if not requantize_q4k:
         copy_tensor(out, gguf, name, out)
-        return TAG_Q4K if tname == "Q4_K" else TAG_Q6K
+        return TYPE_TO_TAG[tname]
     if tname == "Q4_K":
         copy_tensor(out, gguf, name, out)
         return TAG_Q4K
@@ -245,23 +255,30 @@ def main():
 
     def tag_of(name):
         tname, dims, _nb = tensor_raw_bytes(g, name)
-        if tname == "Q4_K":
-            return TAG_Q4K
-        if tname == "Q6_K":
-            return TAG_Q6K
-        raise ValueError(f"{name}: type {tname} not Q4_K/Q6_K (v3 packed-only)")
+        if tname in TYPE_TO_TAG:
+            return TYPE_TO_TAG[tname]
+        raise ValueError(f"{name}: type {tname} not Q4_K/Q6_K/Q5_K/Q2_K/Q3_K (v3 packed-only)")
 
     emb_tag = tag_of("token_embd.weight")
+    # WS2 tags 4/5/6 do not fit the frozen 2-bit layer fields: homogeneous WS2
+    # files carry the tag only in the embed byte and write layer words 0x0000
+    # (loader treats field 0 as "use embed tag"). Tags 2/3 keep 2-bit fields.
+    ws2_mode = emb_tag >= 4
     layer_words = []
+    homogeneous = True
     for l in range(n_layers):
         word = 0
         for i, (suffix, _shape) in enumerate(LAYER_MATS):
-            word |= tag_of(f"blk.{l}.{suffix}.weight") << (2 * i)
+            t = tag_of(f"blk.{l}.{suffix}.weight")
+            if t != emb_tag:
+                homogeneous = False
+            if not ws2_mode:
+                word |= t << (2 * i)
         layer_words.append(word)
 
-    homogeneous = all(w == layer_words[0] for w in layer_words)
-    print(f"embed tag={emb_tag} ({'Q4_K' if emb_tag == 2 else 'Q6_K'}), "
-          f"homogeneous={homogeneous}")
+    TAG_NAME = {2: "Q4_K", 3: "Q6_K", 4: "Q5_K", 5: "Q2_K", 6: "Q3_K"}
+    print(f"embed tag={emb_tag} ({TAG_NAME.get(emb_tag, '?')}), "
+          f"homogeneous={homogeneous}, ws2={ws2_mode}")
     for l in range(n_layers):
         tags = [(layer_words[l] >> (2 * i)) & 3 for i in range(7)]
         print(f"  layer {l}: tags={tags} word=0x{layer_words[l]:04x}")
