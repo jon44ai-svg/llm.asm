@@ -145,3 +145,19 @@ tok/s for both 6 and 8 threads (348% CPU = 4 physical cores + SMT helping
 nothing further). The correct statement is: **4 threads is sufficient; more does
 not help, and under memory pressure extra threads make things worse.** The
 recommendation (use 4) stands, but for the right reason.
+
+## 5. `run_benchmark` budget allocator (MCP, 2026-12-12)
+
+`mcp-servers/bench-analysis/server.py` `run_benchmark` (default 120 s/model)
+allocates the budget up front instead of letting each component size itself
+from whatever time remains: perplexity reserves 15 s (measured 8.7-11.9 s on
+the 32KB slice) and the smoke battery reserves 60 s, llama-bench gets the
+remainder split adaptively across thread counts (2,4,8), and a 3 s margin is
+held back. A component that cannot fit its reserve is `SKIP_BUDGET` before
+it starts — `TIMEOUT` now means it overran its allocated share. The smoke
+battery is **opt-in** (`include_smoke=True`) because its honest 60 s reserve
+does not fit the 120 s default profile alongside 2,4,8 threads; if you need
+all three components at once, raise `budget_s` (≥ ~180-210 s). `run_benchmark`
+also refuses to start when the 1-minute load average is ≥ 0.2 (override with
+`allow_loaded=True`, recorded in the payload) — a benchmark under load
+measures the load, not the model.
