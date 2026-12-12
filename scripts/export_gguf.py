@@ -15,6 +15,18 @@ Design (see docs/cpu-inference/data/native-q4k-report.md):
     anyway with a per-layer kind table (the engine then rejects it at load
     for non-homogeneous layers -- kept for offline tooling only).
     A truly homogeneous input (e.g. a pure Q4_K GGUF) exports cleanly.
+  - --requantize-q4k (default for Q4_K_M): Qwen3-0.6B-Q4_K_M is mixed
+    (Q4_K + Q6_K in embed/v/down, verified: 168 Q4_K / 28 Q6_K matrix
+    tensors, per-layer words differ across layers), so verbatim packing
+    can never satisfy the loader's fixed-stride homogeneity gate. This
+    mode dequantizes every Q6_K tensor via gguf_import.tensor_f32 and
+    requantizes it to Q4_K (quantize_q4k_rows below, the exact inverse
+    of gguf_import._q4k_ggml; corr vs source floats 0.997 embed / 0.997
+    v / 0.997 down measured), then emits one homogeneous all-Q4_K file
+    (every tag 2, embed tag 2). Q4_K tensors are still copied verbatim.
+    Lossy but faithful: requantized Q6_K->Q4_K corr ~0.997 matches the
+    Q4_K-vs-Q8_0 oracle baseline (0.9973). Norms stay verbatim F32; K
+    must be a multiple of 256 (loader gate).
   - Tokenizer: existing build_tokenizer_blob() from export_weights.py,
     fed by models/qwen3-0.6b-bf16/tokenizer.json (BF16 HF tokenizer.json,
     same vocab/merges the Q8_0 control artifact was built from).
@@ -40,6 +52,8 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import numpy as np
+
 import export_weights as ew
 from gguf_import import GGUF, TYPE_NAME
 
@@ -96,6 +110,88 @@ def copy_tensor(out, gguf, name, dst):
     return tname, dims
 
 
+def copy_tensor_maybe_requant(out, gguf, name, requantize_q4k):
+    """Write one matrix tensor: verbatim Q4_K, or Q6_K requantized to Q4_K.
+
+    Returns the emitted tag (2 in requantize mode for every matrix).
+    """
+    tname, dims, _nb = tensor_raw_bytes(gguf, name)
+    if not requantize_q4k:
+        copy_tensor(out, gguf, name, out)
+        return TAG_Q4K if tname == "Q4_K" else TAG_Q6K
+    if tname == "Q4_K":
+        copy_tensor(out, gguf, name, out)
+        return TAG_Q4K
+    if tname == "Q6_K":
+        w = gguf.tensor_f32(name)
+        assert w.ndim == 2 and w.shape[1] % 256 == 0, (name, w.shape)
+        out.write(quantize_q4k_rows(np.ascontiguousarray(w, dtype=np.float32)))
+        return TAG_Q4K
+    raise ValueError(f"{name}: type {tname} not Q4_K/Q6_K (v3 packed-only)")
+
+
+def quantize_q4k_rows(x):
+    """x: (M,K) float32, K%256==0 -> packed Q4_K bytes (144B per 256 elems).
+
+    Exact inverse of gguf_import._q4k_ggml: per 256-block, shared fp16
+    d/dmin; 8 sub-blocks of 32 with int scales/mins in [0,63] packed via
+    ggml get_scale_min_k4 layout; qs interleaved lo/hi nibbles per 64-group.
+    Used ONLY to requantize Q6_K GGUF tensors to Q4_K (see --requantize-q4k);
+    Q4_K source tensors are copied verbatim, never round-tripped.
+    """
+    x = np.asarray(x, dtype=np.float32)
+    M, K = x.shape
+    assert K % 256 == 0, f"K={K} not a multiple of 256"
+    nb = K // 256
+    xb = x.reshape(M, nb, 8, 32)
+    lo = xb.min(axis=3)
+    hi = xb.max(axis=3)
+    s = (hi - lo) / 15.0
+    m = np.where(lo < 0, -lo, 0.0)
+    d = s.max(axis=2) / 63.0
+    dmin = m.max(axis=2) / 63.0
+    d_eff = d.astype("<f2").astype(np.float32)
+    dmin_eff = dmin.astype("<f2").astype(np.float32)
+    # All-constant block (s.max==0 -> d==0) with positive consts: derive d
+    # from max positive lo so the sc bump below can represent them.
+    posmax = np.where(lo > 0, lo, 0.0).max(axis=2)
+    fixd = (d_eff == 0) & (posmax > 0)
+    if np.any(fixd):
+        d_eff = np.where(fixd, (posmax / (15.0 * 63.0)).astype("<f2").astype(np.float32), d_eff)
+    d_safe = np.where(d_eff > 0, d_eff, np.float32(1.0))
+    dmin_safe = np.where(dmin_eff > 0, dmin_eff, np.float32(1.0))
+    sc = np.rint(s / d_safe[:, :, None]).clip(0, 63)
+    sc = np.where((s == 0) & (lo > 0), np.maximum(sc, 1), sc)
+    sc = np.where(d_eff[:, :, None] > 0, sc, 0)
+    mn = np.rint(m / dmin_safe[:, :, None]).clip(0, 63)
+    mn = np.where(dmin_eff[:, :, None] > 0, mn, 0)
+    # Positive near-constant sub-block with sc==0/mn==0: bump sc so a*q
+    # (q<=15) can reach lo. No-op for normal sub-blocks.
+    need = (sc == 0) & (mn == 0) & (lo > 0) & (d_eff[:, :, None] > 0)
+    if np.any(need):
+        bump = np.ceil(lo / np.where(d_eff[:, :, None] > 0, d_eff[:, :, None] * 15.0, 1.0)).clip(1, 63)
+        sc = np.where(need, np.maximum(sc, bump), sc)
+    a = np.where(d_eff[:, :, None] > 0, d_safe[:, :, None] * sc, 0.0)
+    b = np.where(dmin_eff[:, :, None] > 0, dmin_safe[:, :, None] * mn, 0.0)
+    q = np.zeros_like(xb)
+    np.divide(xb + b[:, :, :, None], np.where(a > 0, a, 1.0)[:, :, :, None],
+              out=q, where=(a > 0)[:, :, :, None])
+    q = np.rint(q).clip(0, 15).astype(np.uint8)          # (M,nb,8,32)
+    Lg = q.reshape(M, nb, 4, 64)
+    qs = (Lg[:, :, :, 0:32] | (Lg[:, :, :, 32:64] << 4)).astype(np.uint8).reshape(M, nb, 128)
+    sci = sc.astype(np.uint8); mni = mn.astype(np.uint8)
+    aux = np.zeros((M, nb, 12), dtype=np.uint8)
+    aux[:, :, 0:4] = sci[:, :, 0:4]
+    aux[:, :, 4:8] = mni[:, :, 0:4]
+    aux[:, :, 8:12] = (sci[:, :, 4:8] & 15) | ((mni[:, :, 4:8] & 15) << 4)
+    aux[:, :, 0:4] |= ((sci[:, :, 4:8] >> 4) << 6)
+    aux[:, :, 4:8] |= ((mni[:, :, 4:8] >> 4) << 6)
+    hdr = np.empty((M, nb, 4), dtype=np.uint8)
+    hdr[:, :, 0:2] = np.frombuffer(d_eff.astype("<f2").tobytes(), dtype=np.uint8).reshape(M, nb, 2)
+    hdr[:, :, 2:4] = np.frombuffer(dmin_eff.astype("<f2").tobytes(), dtype=np.uint8).reshape(M, nb, 2)
+    return np.concatenate([hdr, aux, qs], axis=2).tobytes()  # (M,nb,144)
+
+
 def main():
     ap = argparse.ArgumentParser(description="Export GGUF Q4_K_M -> .asmbin v3 (packed Q4_K/Q6_K)")
     ap.add_argument("--gguf", default="models/gguf/Qwen3-0.6B-Q4_K_M.gguf")
@@ -105,6 +201,14 @@ def main():
     ap.add_argument("--allow-mixed", action="store_true",
                     help="Emit even if per-layer tags are not homogeneous "
                          "(engine will reject at load; offline tooling only)")
+    ap.add_argument("--requantize-q4k", action="store_true",
+                    help="Requantize Q6_K tensors to Q4_K (dequant via "
+                         "gguf_import, requant via quantize_q4k_rows) and emit "
+                         "a homogeneous all-Q4_K v3 file the loader accepts. "
+                         "Required for Qwen3-0.6B-Q4_K_M (mixed Q4_K/Q6_K).")
+    ap.add_argument("--verbatim", action="store_true",
+                    help="Pack GGUF blocks byte-for-byte (no requantization). "
+                         "Fails for non-homogeneous inputs unless --allow-mixed.")
     args = ap.parse_args()
 
     t0 = time.time()
@@ -161,12 +265,24 @@ def main():
     for l in range(n_layers):
         tags = [(layer_words[l] >> (2 * i)) & 3 for i in range(7)]
         print(f"  layer {l}: tags={tags} word=0x{layer_words[l]:04x}")
-    if not homogeneous and not args.allow_mixed:
-        print("\nERROR: per-layer tags are NOT homogeneous; v3 engine requires one "
-              "block size for all layers (fixed-stride walk). Qwen3-0.6B-Q4_K_M "
-              "mixes Q4_K/Q6_K per layer. Re-run with --allow-mixed to emit a "
-              "tooling-only artifact, or supply a homogeneous GGUF.")
-        sys.exit(2)
+    requantize = args.requantize_q4k and not args.verbatim
+    if requantize:
+        # Every matrix (embed + 7/layer) becomes Q4_K -> homogeneous word.
+        emb_tag_eff = TAG_Q4K
+        layer_words_eff = [0x2AAA] * n_layers  # 7 tags of 2 (0b10) per word
+        print(f"REQUIANTIZE mode: Q6_K tensors dequantized via gguf_import and "
+              f"requantized to Q4_K; emitting homogeneous all-Q4_K v3 "
+              f"(embed tag {emb_tag_eff}, layer words 0x2aaa).")
+    else:
+        emb_tag_eff = emb_tag
+        layer_words_eff = layer_words
+        if not homogeneous and not args.allow_mixed:
+            print("\nERROR: per-layer tags are NOT homogeneous; v3 engine requires one "
+                  "block size for all layers (fixed-stride walk). Qwen3-0.6B-Q4_K_M "
+                  "mixes Q4_K/Q6_K per layer. Re-run with --requantize-q4k to emit a "
+                  "homogeneous all-Q4_K artifact, --allow-mixed for a tooling-only "
+                  "file, or supply a homogeneous GGUF.")
+            sys.exit(2)
 
     for name in ("output_norm.weight",):
         tname, dims, _ = tensor_raw_bytes(g, name)
@@ -187,7 +303,7 @@ def main():
         out.write(tok_blob)
 
         off_embed = pad64(out)
-        copy_tensor(out, g, "token_embd.weight", out)
+        copy_tensor_maybe_requant(out, g, "token_embd.weight", requantize)
 
         off_layers = pad64(out)
         layer_stride = 0
@@ -200,14 +316,14 @@ def main():
             copy_tensor(out, g, f"{p}.ffn_norm.weight", out)
             for suffix, _shape in LAYER_MATS:
                 pad64(out)
-                copy_tensor(out, g, f"{p}.{suffix}.weight", out)
+                copy_tensor_maybe_requant(out, g, f"{p}.{suffix}.weight", requantize)
             layer_end = pad64(out)
             this_stride = layer_end - layer_start
             if l == 0:
                 layer_stride = this_stride
             else:
                 assert this_stride == layer_stride or args.allow_mixed, \
-                    f"Layer {l} stride {this_stride} != {layer_stride} (non-homogeneous? use --allow-mixed)"
+                    f"Layer {l} stride {this_stride} != {layer_stride} (non-homogeneous? use --requantize-q4k/--allow-mixed)"
             if (l + 1) % 7 == 0 or l == n_layers - 1:
                 print(f"  Exported layer {l + 1}/{n_layers} (stride={layer_stride:,} B)")
 
@@ -216,7 +332,7 @@ def main():
 
         # Kind table at tail: [embed tag][layer0 word]...[layerN-1 word]
         off_kinds = pad64(out)
-        kinds = bytes([emb_tag]) + b"".join(struct.pack("<H", w) for w in layer_words)
+        kinds = bytes([emb_tag_eff]) + b"".join(struct.pack("<H", w) for w in layer_words_eff)
         out.write(kinds)
         file_size = pad64(out)
 
@@ -242,8 +358,8 @@ def main():
 
     dt = time.time() - t0
     print(f"\nExport complete: {args.out}")
-    print(f"  Format       : .asmbin v3 (flags=0x{flags:x} KQUANT, homogeneous={homogeneous})")
-    print(f"  GGUF source  : {args.gguf} (packed bytes copied verbatim)")
+    print(f"  Format       : .asmbin v3 (flags=0x{flags:x} KQUANT, homogeneous={homogeneous}, requantize_q4k={requantize})")
+    print(f"  GGUF source  : {args.gguf} ({'Q4_K verbatim + Q6_K dequant->requant Q4_K' if requantize else 'packed bytes copied verbatim'})")
     print(f"  Tokenizer    : {args.tokenizer_json}")
     print(f"  Total size   : {file_size:,} bytes ({file_size / (1024**2):.2f} MiB)")
     print(f"  off_tokenizer: {off_tokenizer:,}")
