@@ -27,7 +27,13 @@
       "Bash(git worktree:*)",
       "Bash(git branch:*)",
       "Bash(git rev-parse:*)",
-      "Bash(git show:*)"
+      "Bash(git show:*)",
+      "Bash(git -C ~/.commandcode/worktrees/llm.asm/*/diff:*)",
+      "Bash(git -C ~/.commandcode/worktrees/llm.asm/*/status:*)",
+      "Bash(git -C ~/.commandcode/worktrees/llm.asm/*/log:*)",
+      "Bash(git -C ~/.commandcode/worktrees/llm.asm/*/show:*)",
+      "Bash(git -C ~/.commandcode/worktrees/llm.asm/* diff:*)",
+      "Bash(git -C ~/.commandcode/worktrees/llm.asm/* status:*)"
     ],
     "deny": [],
     "defaultMode": "default"
