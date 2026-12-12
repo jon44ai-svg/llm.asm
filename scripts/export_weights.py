@@ -25,7 +25,11 @@ VERSION_V2 = 2
 FLAG_TIED_EMB = 1
 FLAG_QK_NORM = 2
 FLAG_FP16_SCALES = 4
-HEADER_SIZE = 128
+FLAG_SPECIALS = 16
+HEADER_SIZE = 256  # WS5: 128B base + bytes 128..155 specials ext, 156..255 zero
+TOK_ABSENT = 0xFFFFFFFF
+NL_PIECE = "\u010a"   # GPT-2 byte-unicode for '\n' (token text)
+NL2_PIECE = "\u010a\u010a"  # GPT-2 byte-unicode for '\n\n'
 TOK_HEADER_SIZE = 64
 HT_BITS = 19
 HT_SIZE = 1 << HT_BITS  # 524,288 slots for 151,387 merges (load factor ~0.289)
@@ -220,7 +224,148 @@ def build_tokenizer_blob(tok_json_path: str, vocab_size: int) -> bytes:
     return bytes(buf)
 
 
-def export_model(model_dir: str, out_path: str, max_seq_len: int = 4096, scale_dtype: str = "fp16"):
+def resolve_specials(model_dir: str, vocab_size: int):
+    """Resolve per-model chat specials + EOS (WS5).
+
+    Priority: tokenizer.json added_tokens -> tokenizer_config.json
+    (eos/bos strings + added_tokens_decoder) -> generation_config.json
+    (eos_token_id int/list) -> GGUF-style kv is handled in export_gguf.py
+    (resolve_specials_gguf). NL/NL2 come from the tokenizer.json vocab
+    pieces. Returns dict with im_start/im_end/think_start/think_end/nl/nl2
+    (TOK_ABSENT when absent) and eos_1/eos_2. Fails loud (ValueError) when
+    im_start/im_end/nl cannot be resolved or validation fails -- never
+    silently keeps the old Qwen3 defaults for a non-Qwen vocab. A legacy
+    Qwen3 override is available via --specials=qwen3 in main().
+    """
+    content_to_id = {}
+    vocab = {}
+    tok_path = os.path.join(model_dir, "tokenizer.json")
+    if os.path.exists(tok_path):
+        with open(tok_path, "r", encoding="utf-8") as f:
+            tj = json.load(f)
+        vocab = tj.get("model", {}).get("vocab", {}) or {}
+        for at in tj.get("added_tokens", []) or []:
+            if isinstance(at, dict) and "content" in at and "id" in at:
+                content_to_id[str(at["content"])] = int(at["id"])
+    tok_cfg = {}
+    tc_path = os.path.join(model_dir, "tokenizer_config.json")
+    if os.path.exists(tc_path):
+        with open(tc_path, "r", encoding="utf-8") as f:
+            tok_cfg = json.load(f)
+        for kid, v in (tok_cfg.get("added_tokens_decoder", {}) or {}).items():
+            if isinstance(v, dict) and "content" in v:
+                try:
+                    content_to_id.setdefault(str(v["content"]), int(kid))
+                except (TypeError, ValueError):
+                    continue
+    def from_added(name):
+        return content_to_id.get(name)
+
+    gen_eos = None
+    gc_path = os.path.join(model_dir, "generation_config.json")
+    if os.path.exists(gc_path):
+        with open(gc_path, "r", encoding="utf-8") as f:
+            gen = json.load(f)
+        gen_eos = gen.get("eos_token_id")
+    if isinstance(gen_eos, (list, tuple)):
+        gen_list = [int(x) for x in gen_eos]
+    elif gen_eos is None:
+        gen_list = []
+    else:
+        gen_list = [int(gen_eos)]
+
+    def eos_of_cfg(key):
+        v = tok_cfg.get(key)
+        if isinstance(v, str) and v in content_to_id:
+            return content_to_id[v]
+        if isinstance(v, str) and v in vocab:
+            return int(vocab[v])
+        return None
+
+    im_start = from_added("<|im_start|>")
+    im_end = from_added("<|im_end|>")
+    think_start = from_added("<think>")
+    think_end = from_added("</think>")
+    endoftext = from_added("<|endoftext|>")
+    if endoftext is None:
+        endoftext = eos_of_cfg("eos_token")
+    nl = vocab.get(NL_PIECE)
+    nl2 = vocab.get(NL2_PIECE)
+    if im_start is None or im_end is None or nl is None:
+        raise ValueError(
+            "specials: cannot resolve im_start/im_end/nl from "
+            f"{model_dir} (tokenizer.json added_tokens={len(content_to_id)}, "
+            f"vocab nl={'yes' if nl is not None else 'no'}); refusing to "
+            "export with hardcoded Qwen3 ids (see --specials=qwen3 legacy override)")
+    eos_1 = gen_list[0] if gen_list else (im_end if im_end is not None else eos_of_cfg("eos_token"))
+    eos_2 = gen_list[1] if len(gen_list) > 1 else (endoftext if endoftext is not None else eos_1)
+    sp = {
+        "im_start": int(im_start), "im_end": int(im_end),
+        "think_start": TOK_ABSENT if think_start is None else int(think_start),
+        "think_end": TOK_ABSENT if think_end is None else int(think_end),
+        "nl": int(nl), "nl2": TOK_ABSENT if nl2 is None else int(nl2),
+        "eos_1": int(eos_1), "eos_2": int(eos_2),
+    }
+    validate_specials(sp, vocab_size)
+    return sp
+
+
+def validate_specials(sp: dict, vocab_size: int):
+    """Fail-loud validation shared by both exporters (WS5)."""
+    def present(v):
+        return v != TOK_ABSENT
+    for k in ("im_start", "im_end", "nl", "eos_1", "eos_2"):
+        v = sp[k]
+        assert present(v) and 0 <= v < vocab_size, f"specials: {k}={v} not in [0,{vocab_size})"
+    for k in ("think_start", "think_end", "nl2"):
+        v = sp[k]
+        assert (not present(v)) or (0 <= v < vocab_size), f"specials: {k}={v} out of vocab range"
+    assert sp["im_start"] != sp["im_end"], "specials: im_start == im_end"
+    assert present(sp["think_start"]) == present(sp["think_end"]), \
+        "specials: think_start/think_end must be both present or both absent"
+
+
+def pack_header_ext(sp: dict) -> bytes:
+    """128..255 block: six ids + flags(0) + zero reserved (128 bytes)."""
+    ext = struct.pack("<6I", sp["im_start"], sp["im_end"], sp["think_start"],
+                      sp["think_end"], sp["nl"], sp["nl2"]) + struct.pack("<I", 0)
+    assert len(ext) == 28
+    return ext + b"\x00" * (256 - 128 - len(ext))
+
+
+def resolve_specials_gguf(kv: dict, vocab_size: int):
+    """GGUF path (WS5): token strings index + eos/bos/pad/unk kv ids."""
+    toks = kv.get("tokenizer.ggml.tokens") or []
+
+    def idx(s):
+        try:
+            return toks.index(s)
+        except ValueError:
+            return None
+
+    eos_kv = kv.get("tokenizer.ggml.eos_token_id")
+    pad_kv = kv.get("tokenizer.ggml.padding_token_id")
+    im_start, im_end = idx("<|im_start|>"), idx("<|im_end|>")
+    endoftext = idx("<|endoftext|>")
+    nl, nl2 = idx(NL_PIECE), idx(NL2_PIECE)
+    if im_start is None or im_end is None or nl is None:
+        raise ValueError(
+            "specials(GGUF): cannot resolve im_start/im_end/nl from "
+            f"tokenizer.ggml.tokens ({len(toks)} tokens); refusing hardcoded defaults")
+    eos_1 = int(eos_kv) if eos_kv is not None else int(im_end)
+    eos_2 = int(endoftext) if endoftext is not None else (int(pad_kv) if pad_kv is not None else eos_1)
+    sp = {
+        "im_start": int(im_start), "im_end": int(im_end),
+        "think_start": TOK_ABSENT if idx("<think>") is None else int(idx("<think>")),
+        "think_end": TOK_ABSENT if idx("</think>") is None else int(idx("</think>")),
+        "nl": int(nl), "nl2": TOK_ABSENT if nl2 is None else int(nl2),
+        "eos_1": eos_1, "eos_2": eos_2,
+    }
+    validate_specials(sp, vocab_size)
+    return sp
+
+
+def export_model(model_dir: str, out_path: str, max_seq_len: int = 4096, scale_dtype: str = "fp16", specials_override=None):
     t0 = time.time()
     use_fp16 = scale_dtype == "fp16"
     version = VERSION_V2 if use_fp16 else VERSION_V1
@@ -237,6 +382,15 @@ def export_model(model_dir: str, out_path: str, max_seq_len: int = 4096, scale_d
     rms_norm_eps = float(cfg["rms_norm_eps"])
     rope_theta = float(cfg["rope_theta"])
     tie_emb = bool(cfg.get("tie_word_embeddings", True))
+
+    if specials_override == "qwen3":
+        specials = {"im_start": 151644, "im_end": 151645, "think_start": 151667,
+                    "think_end": 151668, "nl": 198, "nl2": 271,
+                    "eos_1": 151645, "eos_2": 151643}
+        validate_specials(specials, vocab_size)
+    else:
+        specials = resolve_specials(model_dir, vocab_size)
+    print(f"Specials: {specials}")
 
     st_path = os.path.join(model_dir, "model.safetensors")
     tok_path = os.path.join(model_dir, "tokenizer.json")
@@ -323,10 +477,10 @@ def export_model(model_dir: str, out_path: str, max_seq_len: int = 4096, scale_d
         out.write(final_norm.astype("<f4").tobytes())
         file_size = pad64(out)
 
-        # Write 128-byte header
-        flags = (FLAG_TIED_EMB if tie_emb else 0) | FLAG_QK_NORM | (FLAG_FP16_SCALES if use_fp16 else 0)
-        eos_1 = 151645  # <|im_end|>
-        eos_2 = 151643  # <|endoftext|>
+        # Write 256-byte header (128B base + WS5 specials extension)
+        flags = (FLAG_TIED_EMB if tie_emb else 0) | FLAG_QK_NORM | (FLAG_FP16_SCALES if use_fp16 else 0) | FLAG_SPECIALS
+        eos_1 = specials["eos_1"]
+        eos_2 = specials["eos_2"]
         header = struct.pack(
             "<4sIIIIIIIIIffIIIIQQQQQQ16s",
             MAGIC,
@@ -352,7 +506,7 @@ def export_model(model_dir: str, out_path: str, max_seq_len: int = 4096, scale_d
             off_final_norm,
             file_size,
             b"\x00" * 16,
-        )
+        ) + pack_header_ext(specials)
         assert len(header) == HEADER_SIZE
         out.seek(0)
         out.write(header)
@@ -374,8 +528,9 @@ def main():
     ap.add_argument("--out", default="models/qwen3-0.6b-q8_0.asmbin", help="Output .asmbin path")
     ap.add_argument("--max-seq-len", type=int, default=4096)
     ap.add_argument("--scale-dtype", choices=["fp16", "fp32"], default="fp16", help="Per-block Q8_0 scale dtype (fp16 -> v2 compact, fp32 -> v1 legacy)")
+    ap.add_argument("--specials", choices=["qwen3"], default=None, help="Legacy override: force Qwen3 specials/EOS instead of resolving per-model (default: resolve from tokenizer files, fail loud)")
     args = ap.parse_args()
-    export_model(args.model_dir, args.out, args.max_seq_len, scale_dtype=args.scale_dtype)
+    export_model(args.model_dir, args.out, args.max_seq_len, scale_dtype=args.scale_dtype, specials_override=args.specials)
 
 
 if __name__ == "__main__":

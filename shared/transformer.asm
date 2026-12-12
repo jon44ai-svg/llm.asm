@@ -262,9 +262,77 @@ model_init:
     jne     .err_bad_hdr
     mov     [rbx + CTX_HT_MASK], rax
     mov     eax, [r15 + HDR_EOS_1]
+    cmp     rax, [rbx + CTX_VOCAB_SIZE]
+    jae     .err_bad_hdr
     mov     [rbx + CTX_EOS_1], rax
     mov     eax, [r15 + HDR_EOS_2]
+    cmp     rax, [rbx + CTX_VOCAB_SIZE]
+    jae     .err_bad_hdr
     mov     [rbx + CTX_EOS_2], rax
+
+    ; --- WS5 specials: flag-gated header extension (bytes 128..155) -------
+    ; Stores are dword (eax/ecx): the CTX fields are packed u32, a 64-bit
+    ; store would zero the neighbouring field.
+    ; Flag set: require file_size >= 256, validate the six carried ids and
+    ; store them. Flag clear (every pre-WS5 v1/v2/v3 file): store the Qwen3
+    ; TOK_* constants. CTX_* are therefore always populated; consumers never
+    ; branch on provenance. Sentinel 0xFFFFFFFF = absent (think pair and/or
+    ; nl2); a half-present think pair is corruption. r14 = validated
+    ; file_size here (set above from HDR_FILE_SIZE).
+    test    dword [r15 + HDR_FLAGS], HDR_FLAG_SPECIALS
+    jz      .specials_fallback
+    cmp     r14, HDR_SPECIALS_SIZE
+    jb      .err_bad_hdr
+    mov     eax, [r15 + HDR_SPECIALS_IM_START]
+    cmp     rax, [rbx + CTX_VOCAB_SIZE]
+    jae     .err_bad_hdr
+    mov     [rbx + CTX_IM_START], eax
+    mov     eax, [r15 + HDR_SPECIALS_IM_END]
+    cmp     rax, [rbx + CTX_VOCAB_SIZE]
+    jae     .err_bad_hdr
+    cmp     eax, [rbx + CTX_IM_START]
+    je      .err_bad_hdr
+    mov     [rbx + CTX_IM_END], eax
+    mov     eax, [r15 + HDR_SPECIALS_NL]
+    cmp     rax, [rbx + CTX_VOCAB_SIZE]
+    jae     .err_bad_hdr
+    mov     [rbx + CTX_NL], eax
+    mov     eax, [r15 + HDR_SPECIALS_THINK_START]
+    mov     ecx, [r15 + HDR_SPECIALS_THINK_END]
+    cmp     eax, TOK_ABSENT
+    je      .think_absent
+    cmp     ecx, TOK_ABSENT
+    je      .err_bad_hdr
+    cmp     rax, [rbx + CTX_VOCAB_SIZE]
+    jae     .err_bad_hdr
+    mov     r8d, ecx
+    cmp     r8, [rbx + CTX_VOCAB_SIZE]
+    jae     .err_bad_hdr
+    mov     [rbx + CTX_THINK_START], eax
+    mov     [rbx + CTX_THINK_END], ecx
+    jmp     .think_done
+.think_absent:
+    cmp     ecx, TOK_ABSENT
+    jne     .err_bad_hdr
+    mov     dword [rbx + CTX_THINK_START], TOK_ABSENT
+    mov     dword [rbx + CTX_THINK_END], TOK_ABSENT
+.think_done:
+    mov     eax, [r15 + HDR_SPECIALS_NL2]
+    cmp     eax, TOK_ABSENT
+    je      .nl2_done
+    cmp     rax, [rbx + CTX_VOCAB_SIZE]
+    jae     .err_bad_hdr
+.nl2_done:
+    mov     [rbx + CTX_NL2], eax
+    jmp     .specials_done
+.specials_fallback:
+    mov     dword [rbx + CTX_IM_START], TOK_IM_START
+    mov     dword [rbx + CTX_IM_END], TOK_IM_END
+    mov     dword [rbx + CTX_THINK_START], TOK_THINK_START
+    mov     dword [rbx + CTX_THINK_END], TOK_THINK_END
+    mov     dword [rbx + CTX_NL], TOK_NL
+    mov     dword [rbx + CTX_NL2], TOK_NL2
+.specials_done:
     mov     eax, [r15 + HDR_RMS_EPS]
     mov     [rbx + CTX_RMS_EPS], eax
     mov     eax, [r15 + HDR_ROPE_THETA]
