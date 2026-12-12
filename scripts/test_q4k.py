@@ -138,21 +138,28 @@ def main():
     gguf_row4 = bytes(g._mm[g.data_start + off:g.data_start + off + NB * 144])
     ref_gguf_row4 = g.tensor_f32("blk.0.attn_q.weight")[0].astype(np.float32)
 
-    payload = x.tobytes() + packed4 + packed6 + gguf_row4
+    # 8 distinct rows for the multi-row matmul check (rows 1..7 reuse the
+    # packed row with different content so row-addressing bugs show up)
+    rng2 = np.random.default_rng(99)
+    packed4_8 = b"".join(pack_q4k_row(rng2.normal(0, 0.05, size=(NB, 256)).astype(np.float32)) for _ in range(8))
+    packed6_8 = b"".join(pack_q6k_row(rng2.normal(0, 0.05, size=(NB, 256)).astype(np.float32)) for _ in range(8))
+    payload = x.tobytes() + packed4_8 + packed6_8 + gguf_row4
     proc = subprocess.run([BIN], input=payload, capture_output=True)
     if proc.returncode != 0:
         print(proc.stderr.decode(errors="replace"))
         raise SystemExit(f"asm kernel binary failed rc={proc.returncode}")
     raw = proc.stdout
     n_deq = K * 3
-    total_f32 = n_deq + 2  # deq4, deq6, deq_gguf (K each) + mm4, mm6 scalars
+    total_f32 = n_deq + 16  # deq4, deq6, deq_gguf (K each) + mm4 x8, mm6 x8
     assert len(raw) == total_f32 * 4, f"got {len(raw)} bytes, want {total_f32*4}"
     out = np.frombuffer(raw, dtype="<f4")
     deq4, deq6, deqgg = out[0:K], out[K:2 * K], out[2 * K:3 * K]
-    mm4, mm6 = float(out[3 * K]), float(out[3 * K + 1])
+    mm4v, mm6v = out[3 * K:3 * K + 8], out[3 * K + 8:3 * K + 16]
+    mm4, mm6 = float(mm4v[0]), float(mm6v[0])
 
-    ref4 = dequant_q4_k(np.frombuffer(packed4, dtype=np.uint8), K).astype(np.float32)
-    ref6 = dequant_q6_k(np.frombuffer(packed6, dtype=np.uint8), K).astype(np.float32)
+    # binary dequants row 0 of the 8-row blocks (slots in_p4/in_p6 start there)
+    ref4 = dequant_q4_k(np.frombuffer(packed4_8[:576], dtype=np.uint8), K).astype(np.float32)
+    ref6 = dequant_q6_k(np.frombuffer(packed6_8[:840], dtype=np.uint8), K).astype(np.float32)
     ref_mm4 = float(np.dot(ref4.astype(np.float64), x.astype(np.float64)))
     ref_mm6 = float(np.dot(ref6.astype(np.float64), x.astype(np.float64)))
 
@@ -169,6 +176,18 @@ def main():
     print(f"                 max_abs_diff = {e_gguf:.3e}  (row absmax={float(np.max(np.abs(ref_gguf_row4))):.4f})")
     print(f"matmul_q4k_range dot           : |asm-ref| = {e_mm4:.3e}  (ref={ref_mm4:.6f}, asm={mm4:.6f})")
     print(f"matmul_q6k_range dot           : |asm-ref| = {e_mm6:.3e}  (ref={ref_mm6:.6f}, asm={mm6:.6f})")
+    # multi-row (8 rows) oracle comparison -- catches row-addressing bugs
+    rng3 = np.random.default_rng(99)
+    e_mm4_8 = e_mm6_8 = 0.0
+    for r in range(8):
+        w4r = dequant_q4_k(np.frombuffer(packed4_8[r * 576:(r+1) * 576], dtype=np.uint8), K).astype(np.float64)
+        w6r = dequant_q6_k(np.frombuffer(packed6_8[r * 840:(r+1) * 840], dtype=np.uint8), K).astype(np.float64)
+        e_mm4_8 = max(e_mm4_8, abs(float(mm4v[r]) - float(w4r @ x.astype(np.float64))))
+        e_mm6_8 = max(e_mm6_8, abs(float(mm6v[r]) - float(w6r @ x.astype(np.float64))))
+    print(f"matmul_q4k_range 8-row max err : {e_mm4_8:.3e}")
+    print(f"matmul_q6k_range 8-row max err : {e_mm6_8:.3e}")
+    assert e_mm4_8 < 1e-3, e_mm4_8
+    assert e_mm6_8 < 1e-3, e_mm6_8
 
     assert e_deq4 < 1e-5, e_deq4
     assert e_deq6 < 1e-5, e_deq6

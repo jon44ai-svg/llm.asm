@@ -992,30 +992,31 @@ dequant_row_q4k:
 ; ----------------------------------------------------------------------------
 matmul_q4k_range:
     push    rbx
+    push    rbp
     push    r12
     push    r13
     push    r14
     push    r15
     mov     r13, rcx
     shr     r13, 8                      ; nb = K/256
-    mov     r15, r8
-    sub     r15, r8                     ; placeholder zeroed below
     mov     r14, r9
     sub     r14, r8                     ; rows_left
     jle     .mq4_done
     mov     r12, rsi                    ; x base
-    mov     rax, r8
-    imul    rax, r13
-    imul    rax, 144
-    add     rax, rdi                    ; w_cur (row start)
+    mov     r15, r8
+    imul    r15, r13
+    imul    r15, 144
+    add     r15, rdi                    ; r15 = w_cur row start (rax is scratch!)
     lea     rdx, [rdx + r8*4]           ; out_cur
+    mov     rbp, r15                    ; row start base (survives)
 .mq4_row:
+    mov     r15, rbp
     vxorps  ymm14, ymm14, ymm14
     vxorps  ymm15, ymm15, ymm15
     vxorps  ymm12, ymm12, ymm12
     vxorps  ymm13, ymm13, ymm13
-    mov     r15, rax                    ; blk ptr = row start
-    xor     r8d, r8d                    ; blk idx = 0 (x offset = idx*1024)
+    ; r15 = blk ptr (row start; rax/eax are inner-loop scratch)
+    xor     r8d, r8d                    ; blk idx = 0 (r0 consumed at entry)
 .mq4_blk:
     cmp     r8, r13
     jae     .mq4_red
@@ -1066,18 +1067,18 @@ matmul_q4k_range:
     vcvtdq2ps ymm3, ymm3
     vcvtdq2ps ymm4, ymm4
     vcvtdq2ps ymm5, ymm5
-    vfmadd231ps ymm2, ymm0, [r11]
-    vfmadd231ps ymm3, ymm0, [r11 + 32]
-    vfmadd231ps ymm4, ymm0, [r11 + 64]
-    vfmadd231ps ymm5, ymm0, [r11 + 96]
-    vfnmadd231ps ymm2, ymm1, [r11]
-    vfnmadd231ps ymm3, ymm1, [r11 + 32]
-    vfnmadd231ps ymm4, ymm1, [r11 + 64]
-    vfnmadd231ps ymm5, ymm1, [r11 + 96]
-    vaddps    ymm14, ymm14, ymm2
-    vaddps    ymm15, ymm15, ymm3
-    vaddps    ymm12, ymm12, ymm4
-    vaddps    ymm13, ymm13, ymm5
+    vmulps    ymm2, ymm2, ymm0
+    vmulps    ymm3, ymm3, ymm0
+    vmulps    ymm4, ymm4, ymm0
+    vmulps    ymm5, ymm5, ymm0
+    vsubps    ymm2, ymm2, ymm1
+    vsubps    ymm3, ymm3, ymm1
+    vsubps    ymm4, ymm4, ymm1
+    vsubps    ymm5, ymm5, ymm1
+    vfmadd231ps ymm14, ymm2, [r11]
+    vfmadd231ps ymm15, ymm3, [r11 + 32]
+    vfmadd231ps ymm12, ymm4, [r11 + 64]
+    vfmadd231ps ymm13, ymm5, [r11 + 96]
     jmp     .mq4_adv
 .mq4_hi:
     add     r11, 128                    ; hi group x offset (+32 elems)
@@ -1101,18 +1102,18 @@ matmul_q4k_range:
     vcvtdq2ps ymm3, ymm3
     vcvtdq2ps ymm4, ymm4
     vcvtdq2ps ymm5, ymm5
-    vfmadd231ps ymm2, ymm0, [r11]
-    vfmadd231ps ymm3, ymm0, [r11 + 32]
-    vfmadd231ps ymm4, ymm0, [r11 + 64]
-    vfmadd231ps ymm5, ymm0, [r11 + 96]
-    vfnmadd231ps ymm2, ymm1, [r11]
-    vfnmadd231ps ymm3, ymm1, [r11 + 32]
-    vfnmadd231ps ymm4, ymm1, [r11 + 64]
-    vfnmadd231ps ymm5, ymm1, [r11 + 96]
-    vaddps    ymm14, ymm14, ymm2
-    vaddps    ymm15, ymm15, ymm3
-    vaddps    ymm12, ymm12, ymm4
-    vaddps    ymm13, ymm13, ymm5
+    vmulps    ymm2, ymm2, ymm0
+    vmulps    ymm3, ymm3, ymm0
+    vmulps    ymm4, ymm4, ymm0
+    vmulps    ymm5, ymm5, ymm0
+    vsubps    ymm2, ymm2, ymm1
+    vsubps    ymm3, ymm3, ymm1
+    vsubps    ymm4, ymm4, ymm1
+    vsubps    ymm5, ymm5, ymm1
+    vfmadd231ps ymm14, ymm2, [r11]
+    vfmadd231ps ymm15, ymm3, [r11 + 32]
+    vfmadd231ps ymm12, ymm4, [r11 + 64]
+    vfmadd231ps ymm13, ymm5, [r11 + 96]
 .mq4_adv:
     inc     ecx
     jmp     .mq4_sub
@@ -1132,7 +1133,7 @@ matmul_q4k_range:
     add     rdx, 4
     mov     r11, r13
     imul    r11, 144
-    add     rax, r11                    ; next row
+    add     rbp, r11                    ; next row start
     dec     r14
     jnz     .mq4_row
 .mq4_done:
@@ -1140,6 +1141,7 @@ matmul_q4k_range:
     pop     r14
     pop     r13
     pop     r12
+    pop     rbp
     pop     rbx
     ret
 
@@ -1274,15 +1276,15 @@ matmul_q6k_range:
     sub     r14, r8                     ; rows_left
     jle     .mk6_done
     mov     r12, rsi                    ; x base
-    mov     rax, r8
-    imul    rax, r13
-    imul    rax, 210
-    add     rax, rdi                    ; w_cur
+    mov     r15, r8
+    imul    r15, r13
+    imul    r15, 210
+    add     r15, rdi                    ; r15 = w_cur row start (rax is scratch)
     lea     rbp, [rdx + r8*4]           ; out_cur (survives loop)
 .mk6_row:
     vxorps  xmm14, xmm14, xmm14         ; acc
-    mov     r15, rax                    ; blk
-    xor     r8d, r8d                    ; blk idx = 0
+    ; r15 = blk ptr (row start; advanced by .mk6_next_blk)
+    xor     r8d, r8d                    ; blk idx = 0 (r0 consumed at entry)
 .mk6_blk:
     cmp     r8, r13
     jae     .mk6_store
@@ -1405,9 +1407,7 @@ matmul_q6k_range:
 .mk6_store:
     vmovss  [rbp], xmm14
     add     rbp, 4
-    mov     r11, r13
-    imul    r11, 210
-    add     rax, r11
+    ; r15 already at next row start
     dec     r14
     jnz     .mk6_row
 .mk6_done:

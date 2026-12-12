@@ -943,12 +943,12 @@ transformer_forward:
     ; same packed layout (validated homogeneous) so one fused call is exact
     ; ONLY when q==k==v tags; exporter guarantees this for Q4_K_M (all Q4_K
     ; or all-Q6_K groups -- see export_gguf.py homogeneity check).
-    mov     r10, [rbx + CTX_LAY_KINDS]
+    mov     rax, [rbx + CTX_LAY_KINDS]
     mov     r9, [rsp + 16]
     shl     r9, 1
-    movzx   r9d, word [r10 + r9 + 1]
+    movzx   r9d, word [rax + r9 + 1]
     and     r9d, 3
-    add     r9, 1                       ; tag 2->kind 1 (Q4_K), 3->kind 2 (Q6_K)
+    add     r9, -1                      ; tag 2->kind 1 (Q4_K), 3->kind 2 (Q6_K)
     call    tp_matmul_kquant
     jmp     .qkv_done
 .qkv_q8:
@@ -1197,13 +1197,13 @@ transformer_forward:
     mov     r8,  [rbx + CTX_Q_DIM]
     cmp     dword [rbx + CTX_WEIGHT_KIND], 0
     je      .o_q8
-    mov     r10, [rbx + CTX_LAY_KINDS]
+    mov     rax, [rbx + CTX_LAY_KINDS]
     mov     r9, [rsp + 16]
     shl     r9, 1
-    movzx   r9d, word [r10 + r9 + 1]
+    movzx   r9d, word [rax + r9 + 1]
     shr     r9d, 6
     and     r9d, 3
-    add     r9, 1
+    add     r9, -1                      ; tag->kind (2->1 Q4_K, 3->2 Q6_K)
     call    tp_matmul_kquant
     jmp     .o_done
 .o_q8:
@@ -1232,13 +1232,13 @@ transformer_forward:
     mov     r8,  [rbx + CTX_DIM]        ; K = dim (1024)
     cmp     dword [rbx + CTX_WEIGHT_KIND], 0
     je      .gu_q8
-    mov     r10, [rbx + CTX_LAY_KINDS]
+    mov     rax, [rbx + CTX_LAY_KINDS]
     mov     r9, [rsp + 16]
     shl     r9, 1
-    movzx   r9d, word [r10 + r9 + 1]
+    movzx   r9d, word [rax + r9 + 1]
     shr     r9d, 8
     and     r9d, 3
-    add     r9, 1
+    add     r9, -1                      ; tag->kind (2->1 Q4_K, 3->2 Q6_K)
     call    tp_matmul_kquant
     jmp     .gu_done
 .gu_q8:
@@ -1259,13 +1259,13 @@ transformer_forward:
     mov     r8,  [rbx + CTX_HIDDEN_DIM]
     cmp     dword [rbx + CTX_WEIGHT_KIND], 0
     je      .down_q8
-    mov     r10, [rbx + CTX_LAY_KINDS]
+    mov     rax, [rbx + CTX_LAY_KINDS]
     mov     r9, [rsp + 16]
     shl     r9, 1
-    movzx   r9d, word [r10 + r9 + 1]
+    movzx   r9d, word [rax + r9 + 1]
     shr     r9d, 12
     and     r9d, 3
-    add     r9, 1
+    add     r9, -1                      ; tag->kind (2->1 Q4_K, 3->2 Q6_K)
     call    tp_matmul_kquant
     jmp     .down_done
 .down_q8:

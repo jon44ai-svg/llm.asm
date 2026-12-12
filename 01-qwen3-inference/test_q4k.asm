@@ -3,11 +3,11 @@
 ;
 ; Protocol (stdin -> stdout, all little-endian):
 ;   stdin : [x       : 1024 f32 (4096B)]
-;           [packed4 : 4 blocks Q4_K (576B)]
-;           [packed6 : 4 blocks Q6_K (840B)]
+;           [packed4 : 8 rows x 576B Q4_K]
+;           [packed6 : 8 rows x 840B Q6_K]
 ;           [gguf4   : 4 blocks Q4_K from GGUF (576B)]
 ;   stdout: [deq4    : 1024 f32] [deq6 : 1024 f32] [deqgg : 1024 f32]
-;           [mm4 f32] [mm6 f32]
+;           [mm4 x8 f32] [mm6 x8 f32]
 ; ============================================================================
 
 bits 64
@@ -23,7 +23,7 @@ extern matmul_q4k_range
 extern matmul_q6k_range
 
 %define K_TEST 1024
-%define IN_BYTES (4096 + 576 + 840 + 576)
+%define IN_BYTES (4096 + 4608 + 6720 + 576)
 
 section .text
 global _start
@@ -85,7 +85,7 @@ _start:
     lea     rdx, [rel out_mm4]
     mov     rcx, K_TEST
     xor     r8d, r8d
-    mov     r9, 1
+    mov     r9, 8
     call    matmul_q4k_range
 
     ; matmul_q6k_range(packed6, x, mm6out, 1024, 0, 1)
@@ -94,7 +94,7 @@ _start:
     lea     rdx, [rel out_mm6]
     mov     rcx, K_TEST
     xor     r8d, r8d
-    mov     r9, 1
+    mov     r9, 8
     call    matmul_q6k_range
 
     mov     edi, 1
@@ -111,11 +111,11 @@ _start:
     call    sys_write_all
     mov     edi, 1
     lea     rsi, [rel out_mm4]
-    mov     edx, 4
+    mov     edx, 32
     call    sys_write_all
     mov     edi, 1
     lea     rsi, [rel out_mm6]
-    mov     edx, 4
+    mov     edx, 32
     call    sys_write_all
 
     xor     edi, edi
@@ -128,12 +128,12 @@ _start:
 section .bss
 alignb 64
 in_x:   resb 4096
-in_p4:  resb 576
-in_p6:  resb 840
+in_p4:  resb 4608
+in_p6:  resb 6720
 in_pg:  resb 576
 alignb 64
 out_d4: resb 4096
 out_d6: resb 4096
 out_dg: resb 4096
-out_mm4: resd 1
-out_mm6: resd 1
+out_mm4: resd 8
+out_mm6: resd 8
