@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Render the 10-agent program dashboard from estimates.jsonl (persistent).
+
+Source of truth: docs/cpu-inference/progress/estimates.jsonl (append-only).
+Output: docs/cpu-inference/progress/dashboard.html (same file the artifact
+link serves; re-publish with the artifact tool after running).
+
+Bayesian model (see dashboard-format.md): pooled log-error posterior per
+phase class; headline remaining = p90 = p50_left * exp(mu + 1.28*sqrt(var +
+s0^2/(n+1))). Rows with kind=actual carry actual_min/est_min_p50/est_error.
+
+Usage: python3 scripts/render_dashboard.py [--jsonl PATH] [--out PATH]
+Coordinator: run after every collection, then artifact_publish v-next.
+"""
+import argparse, html, json, math
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PRIORS = {"kernel": (0.35, 0.55), "bench": (0.20, 0.50), "probe": (0.15, 0.45),
+          "docs": (0.15, 0.45), "prep": (0.15, 0.45)}
+ORDER = ["ws1", "ws8", "ws3", "ws7", "ws9", "ws10", "ws2", "ws4", "ws5", "ws6"]
+STATUS = {
+ "ws1": ("Q4_K finish+verify", "MERGED 40b74a8 · v3 frozen", True),
+ "ws8": ("Bench MCP budget fix", "collected · budget proven 114.6s/120s (contention t2 TIMEOUT)", True),
+ "ws3": ("IQ/TQ prototype", "collected · conditional GO (synthetic only)", True),
+ "ws7": ("LoRA merge prototype", "collected · merge-at-export wins", True),
+ "ws9": ("Qwen3.8/Qwen4 gate", "collected · NO-GO verdict", True),
+ "ws10": ("Docs consolidation", "MERGED 422208b", True),
+ "ws2": ("K-quants impl", "collected · unit-proven vs ggml-exact oracle; tok/s unmeasured (host busy)", True),
+ "ws4": ("No-QK-norm impl", "running (re-dispatch after permission denial)", False),
+ "ws5": ("Specials/EOS impl", "queued behind WS4", False),
+ "ws6": ("GGUF loader probe", "collected · packed-v3 29/35 provisional", True),
+}
+
+def load_rows(path):
+    rows = []
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            try: rows.append(json.loads(line))
+            except Exception as e: print(f"WARN bad jsonl row skipped: {e}")
+    return rows
+
+def posterior(cls, actuals):
+    pool = [r for r in actuals if r.get("phase_class") == cls]
+    if len(pool) < 2: pool = actuals
+    mu0, s0 = PRIORS.get(cls, (0.15, 0.45))
+    if not pool: return mu0, s0 * s0, 0
+    errs = [math.log(r["actual_min"] / r["est_min_p50"]) for r in pool]
+    n = len(errs); m = sum(errs) / n
+    var = sum((e - m) ** 2 for e in errs) / n if n > 1 else 0.16
+    var = max(0.04, min(0.64, var))
+    mu = (n * m / var + mu0 / s0 ** 2) / (n / var + 1 / s0 ** 2)
+    return mu, var, n
+
+def parse(ts, now):
+    try: return datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    except Exception: return now
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--jsonl", default=str(ROOT / "docs/cpu-inference/progress/estimates.jsonl"))
+    ap.add_argument("--out", default=str(ROOT / "docs/cpu-inference/progress/dashboard.html"))
+    args = ap.parse_args()
+    rows = load_rows(args.jsonl)
+    now = datetime.now(timezone.utc)
+    actuals = [r for r in rows if r.get("kind") == "actual" and r.get("actual_min") and r.get("est_min_p50")]
+    latest = {}
+    for r in rows: latest[r["ws"]] = r
+    cards, running, p90s = [], 0, []
+    for ws in ORDER:
+        r = latest.get(ws, {})
+        title, state, done = STATUS[ws]
+        cls = r.get("phase_class", "docs")
+        mu, var, n = posterior(cls, actuals)
+        s0 = PRIORS.get(cls, (0.15, 0.45))[1]
+        factor = math.exp(mu + 1.28 * math.sqrt(var + s0 * s0 / (n + 1)))
+        if not done: running += 1
+        remain = 0.0 if done else max(0.0, (r.get("est_min_p50") or 30) * (1 - (r.get("done_frac") or 0.3)))
+        p90 = remain * factor; p90s.append(p90)
+        pct = 100 if done else int((r.get("done_frac") or 0.3) * 100)
+        color = "#2ecc71" if done else "#f9a825"
+        cards.append(f"""<div class="card" style="border-left:4px solid {color}"><h3>{ws.upper()} · {html.escape(title)}</h3>
+<div class="sub">{html.escape(state)} · class {cls}</div>
+<div class="bar"><div class="fill" style="width:{pct}%;background:{color}"></div></div>
+<div class="nums"><span>{pct}%</span><span>p50 left {remain:.0f}m</span><b>p90 left {p90:.0f}m</b></div>
+<div class="note">{html.escape((r.get('note') or '')[:220])}</div>
+<div class="est">Bayes x{factor:.2f} (mu={mu:.2f}, var={var:.2f}, n={n} pooled actuals)</div></div>""")
+    act_html = "".join(
+        f"<li><b>{html.escape(str(r['ws']).upper())}</b> actual {r['actual_min']:.0f}m vs p50 {r.get('est_min_p50')}m "
+        f"(err {r.get('est_error')}) — {html.escape(r.get('error_cause') or '')}: {html.escape((r.get('note') or '')[:180])}</li>"
+        for r in actuals) or "<li>none yet</li>"
+    les = [r for r in rows if r.get("kind") == "lesson"]
+    les_html = "".join(
+        f"<li><b>{html.escape(str(r['ws']).upper())}</b> [{html.escape(r.get('error_cause') or '')}] {html.escape((r.get('note') or '')[:260])}</li>"
+        for r in les[-8:]) or "<li>none yet</li>"
+    page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>llm.asm 10-agent program — live dashboard</title>
+<style>body{{font-family:system-ui,sans-serif;margin:24px;background:#0f1115;color:#e6e6e6}}h1{{font-size:20px}}.grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}}.card{{background:#1a1d24;border:1px solid #2b2f3a;border-radius:10px;padding:14px}}.card h3{{margin:0 0 4px;font-size:15px}}.sub{{color:#9aa3b2;font-size:12px;margin-bottom:8px}}.bar{{height:8px;background:#2b2f3a;border-radius:4px;overflow:hidden;margin:8px 0}}.fill{{height:100%}}.nums{{display:flex;gap:12px;font-size:12px;flex-wrap:wrap}}.note{{font-size:13px;margin:8px 0}}.est{{font-size:11px;color:#9aa3b2}}section{{margin-top:22px}}li{{margin:4px 0;font-size:13px}}.big{{font-size:15px}}</style></head>
+<body><h1>llm.asm — 10-agent worktree program · live dashboard</h1>
+<p class="big">Done/collected: <b>{10-running}/10</b> · Running/queued: <b>{running}</b> · Remaining p90 sum: <b>{sum(p90s):.0f} min</b> · Updated {now.isoformat()} UTC · Source: <code>docs/cpu-inference/progress/estimates.jsonl</code> ({len(rows)} rows, {len(actuals)} actuals) · Renderer: <code>scripts/render_dashboard.py</code></p>
+<div class="grid">{''.join(cards)}</div>
+<section><h2>Actuals — how wrong were we, and why ({len(actuals)})</h2><ul>{act_html}</ul></section>
+<section><h2>Shared lessons</h2><ul>{les_html}</ul>
+<p>Protocol: <code>docs/cpu-inference/progress/dashboard-format.md</code>. Setbacks: <code>docs/cpu-inference/setbacks-log.md</code>.</p></section>
+</body></html>"""
+    Path(args.out).write_text(page, encoding="utf-8")
+    print(f"dashboard -> {args.out} ({len(page)} bytes, {len(rows)} rows, {len(actuals)} actuals, running {running}, p90sum {sum(p90s):.0f}m)")
+
+if __name__ == "__main__":
+    main()
