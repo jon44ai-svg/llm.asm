@@ -33,7 +33,11 @@
       "Bash(git -C ~/.commandcode/worktrees/llm.asm/*/log:*)",
       "Bash(git -C ~/.commandcode/worktrees/llm.asm/*/show:*)",
       "Bash(git -C ~/.commandcode/worktrees/llm.asm/* diff:*)",
-      "Bash(git -C ~/.commandcode/worktrees/llm.asm/* status:*)"
+      "Bash(git -C ~/.commandcode/worktrees/llm.asm/* status:*)",
+      "Bash(git -C ~/.commandcode/worktrees/llm.asm/* log:*)",
+      "Bash(ls ~/.commandcode/worktrees/llm.asm/*:*)",
+      "Bash(ls ~/.commandcode/worktrees/llm.asm/**:*)",
+      "Bash(tail:*)"
     ],
     "deny": [],
     "defaultMode": "default"
