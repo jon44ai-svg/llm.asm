@@ -42,9 +42,11 @@
 %define ASMBIN_MAGIC        0x4C4D5341  ; "ASML"
 %define ASMBIN_VERSION      1
 %define ASMBIN_VERSION_V2   2
+%define ASMBIN_VERSION_V3   3           ; verbatim GGUF Q4_K/Q6_K packed blocks
 %define HDR_FLAG_TIED_EMB   1
 %define HDR_FLAG_QK_NORM    2
 %define HDR_FLAG_FP16_SCALES 4
+%define HDR_FLAG_KQUANT     8           ; v3: native Q4_K/Q6_K (see matmul.asm v3)
 
 %define HDR_MAGIC           0
 %define HDR_VERSION         4
@@ -68,6 +70,16 @@
 %define HDR_LAYER_STRIDE    88
 %define HDR_OFF_FINAL_NORM  96
 %define HDR_FILE_SIZE       104
+%define HDR_OFF_LM_HEAD     112      ; v1/v2: uint64 lm_head offset (unused,
+                                   ; tied embeddings); 120..127 reserved.
+                                   ; v3: uint64 offset of the kind table:
+                                   ;   byte 0      = embed/lm_head type tag
+                                   ;   bytes 1..2L = per-layer uint16 tag words
+                                   ;     (L = n_layers), bits [2i..2i+1] =
+                                   ;     matrix i tag (q,k,v,o,gate,up,down)
+                                   ; Tags: 0/1=Q8_0 split rows (activations by
+                                   ;       build FAST_Q8), 2=Q4_K packed,
+                                   ;       3=Q6_K packed. 120..127 zero.
 
 ; --- Tokenizer Section Header Offsets (relative to base + off_tokenizer) ---
 %define TOKH_OFF_B2T        0
@@ -117,48 +129,53 @@
 %define CTX_TOK_BYTES_PTR   48
 %define CTX_HT_PTR          56
 %define CTX_EMB_PTR         64
-%define CTX_LAYERS_PTR      72
-%define CTX_FINAL_NORM_PTR  80
+%define CTX_LM_HEAD_PTR     72
+%define CTX_LAYERS_PTR      80
+%define CTX_FINAL_NORM_PTR  88
 
-%define CTX_DIM             88
-%define CTX_HIDDEN_DIM      96
-%define CTX_N_LAYERS        104
-%define CTX_N_HEADS         112
-%define CTX_N_KV_HEADS      120
-%define CTX_HEAD_DIM        128
-%define CTX_Q_DIM           136
-%define CTX_KV_DIM          144
-%define CTX_VOCAB_SIZE      152
-%define CTX_MAX_SEQ         160
-%define CTX_LAYER_STRIDE    168
-%define CTX_HT_MASK         176
-%define CTX_EOS_1           184
-%define CTX_EOS_2           192
-%define CTX_RMS_EPS         200         ; float32 (4B)
-%define CTX_ROPE_THETA      204         ; float32 (4B)
+%define CTX_DIM             96
+%define CTX_HIDDEN_DIM      104
+%define CTX_N_LAYERS        112
+%define CTX_N_HEADS         120
+%define CTX_N_KV_HEADS      128
+%define CTX_HEAD_DIM        136
+%define CTX_Q_DIM           144
+%define CTX_KV_DIM          152
+%define CTX_VOCAB_SIZE      160
+%define CTX_MAX_SEQ         168
+%define CTX_LAYER_STRIDE    176
+%define CTX_HT_MASK         184
+%define CTX_EOS_1           192
+%define CTX_EOS_2           200
+%define CTX_RMS_EPS         208         ; float32 (4B)
+%define CTX_ROPE_THETA      212         ; float32 (4B)
 
 ; Scratch & KV-cache pointers (inside mmap arena)
-%define CTX_BUF_X           208
-%define CTX_BUF_XB          216
-%define CTX_BUF_Q           224
-%define CTX_BUF_K           232
-%define CTX_BUF_V           240
-%define CTX_BUF_ATT_OUT     248
-%define CTX_BUF_ATT_SCR     256
-%define CTX_BUF_GATE        264
-%define CTX_BUF_UP          272
-%define CTX_BUF_LOGITS      280
-%define CTX_BUF_XQ          288
-%define CTX_BUF_XS          296
-%define CTX_BUF_INV_FREQ    304
-%define CTX_BUF_COS         312
-%define CTX_BUF_SIN         320
-%define CTX_BUF_K_CACHE     328
-%define CTX_BUF_V_CACHE     336
-%define CTX_BUF_PROMPT      344
-%define CTX_BUF_GEN         352
-%define CTX_BUF_PROBS       360
-%define CTX_FP16_SCALES     368         ; uint32: 0 = v1 fp32 scales, 1 = v2 fp16 scales
-%define CTX_SCALE_SHIFT     372         ; uint32: 3 = fp32 (K>>3), 4 = fp16 (K>>4)
-%define CTX_TOK_BYTES_END   376         ; one past the last byte of the mapped file
-%define CTX_SIZE            384
+%define CTX_BUF_X           216
+%define CTX_BUF_XB          224
+%define CTX_BUF_Q           232
+%define CTX_BUF_K           240
+%define CTX_BUF_V           248
+%define CTX_BUF_ATT_OUT     256
+%define CTX_BUF_ATT_SCR     264
+%define CTX_BUF_GATE        272
+%define CTX_BUF_UP          280
+%define CTX_BUF_LOGITS      288
+%define CTX_BUF_XQ          296
+%define CTX_BUF_XS          304
+%define CTX_BUF_INV_FREQ    312
+%define CTX_BUF_COS         320
+%define CTX_BUF_SIN         328
+%define CTX_BUF_K_CACHE     336
+%define CTX_BUF_V_CACHE     344
+%define CTX_BUF_PROMPT      352
+%define CTX_BUF_GEN         360
+%define CTX_BUF_PROBS       368
+%define CTX_FP16_SCALES     376         ; uint32: 0 = v1 fp32 scales, 1 = v2 fp16 scales
+%define CTX_SCALE_SHIFT     380         ; uint32: 3 = fp32 (K>>3), 4 = fp16 (K>>4)
+%define CTX_TOK_BYTES_END   384         ; one past the last byte of the mapped file
+%define CTX_WEIGHT_KIND     392         ; uint32: 0 = Q8_0 model (v1/v2),
+                                        ;         1 = v3 K-quant (Q4_K/Q6_K)
+%define CTX_EMB_TAG         396         ; uint32 embed type tag (v3)
+%define CTX_LAY_KINDS       400         ; ptr: per-layer uint16 matrix-tag words (v3)
+%define CTX_SIZE            408

@@ -24,6 +24,8 @@ extern enable_avx_fpu
 extern pit_delay_us
 extern timer_ns
 extern matmul_q8_0_range
+extern matmul_q4k_range
+extern matmul_q6k_range
 %if FAST_Q8
 extern quantize_x_q8_0
 extern gqa_attn_range
@@ -34,6 +36,7 @@ section .text
 global smp_init
 global tp_shutdown
 global tp_matmul_q8_0
+global tp_matmul_kquant
 %if FAST_Q8
 global tp_gqa_attn
 %endif
@@ -620,7 +623,17 @@ ap_entry64:
 %endif
     mov     r8,  r14                    ; r0
     mov     r9,  r15                    ; r1
+    cmp     dword [rel tp_kind], 1
+    je      .run_q4k_w
+    cmp     dword [rel tp_kind], 2
+    je      .run_q6k_w
     call    matmul_q8_0_range
+    jmp     .job_done
+.run_q4k_w:
+    call    matmul_q4k_range
+    jmp     .job_done
+.run_q6k_w:
+    call    matmul_q6k_range
     jmp     .job_done
 %if FAST_Q8
 .run_attn:
@@ -688,6 +701,7 @@ tp_matmul_q8_0:
     mov     [rel tp_out], rdx
     mov     [rel tp_M], rcx
     mov     [rel tp_K], r8
+    mov     dword [rel tp_kind], 0        ; Q8_0 job
 
     ; Full memory barrier + broadcast new generation to all spinning APs
     mov     r12d, 1
@@ -720,7 +734,17 @@ tp_matmul_q8_0:
 %endif
     xor     r8d, r8d                    ; r0 = 0
     mov     r9,  rax                    ; r1
+    cmp     dword [rel tp_kind], 1
+    je      .bsp_q4k
+    cmp     dword [rel tp_kind], 2
+    je      .bsp_q6k
     call    matmul_q8_0_range
+    jmp     .wait_workers
+.bsp_q4k:
+    call    matmul_q4k_range
+    jmp     .wait_workers
+.bsp_q6k:
+    call    matmul_q6k_range
     jmp     .wait_workers
 %if FAST_Q8
 .bsp_attn:
@@ -781,6 +805,7 @@ tp_gqa_attn:
     mov     [rel tp_out], rdx
     mov     [rel tp_M], rcx
     mov     qword [rel tp_K], 0
+    mov     dword [rel tp_kind], 0
 
     mov     r12d, 1
     lock xadd dword [rel tp_gen], r12d
@@ -792,6 +817,47 @@ tp_gqa_attn:
     xor     ecx, ecx                    ; h0 = 0
     jmp     gqa_attn_range
 %endif
+
+
+; ----------------------------------------------------------------------------
+; void tp_matmul_kquant(const void *W, const float *x, float *out,
+;                       uint64 M, uint64 K, uint64 kind)
+; kind: 1 = Q4_K packed, 2 = Q6_K packed. FP32 activations.
+; ----------------------------------------------------------------------------
+tp_matmul_kquant:
+    mov     rax, [rel tp_n_threads]
+    cmp     rax, 1
+    jle     .kq_single
+
+    push    rbx
+    push    r12
+    sub     rsp, 8
+    mov     rbx, rax
+
+    mov     [rel tp_W], rdi
+    mov     [rel tp_x], rsi
+    mov     [rel tp_out], rdx
+    mov     [rel tp_M], rcx
+    mov     [rel tp_K], r8
+    mov     [rel tp_kind], r9d
+
+    mov     r12d, 1
+    lock xadd dword [rel tp_gen], r12d
+    inc     r12d
+    jmp     tp_matmul_q8_0.run_bsp_slice
+
+.kq_single:
+    cmp     r9, 1
+    je      .kq_s4
+    mov     r9, rcx
+    mov     rcx, r8
+    xor     r8d, r8d
+    jmp     matmul_q6k_range
+.kq_s4:
+    mov     r9, rcx
+    mov     rcx, r8
+    xor     r8d, r8d
+    jmp     matmul_q4k_range
 
 ; ============================================================================
 ; Position-Independent 16-bit -> 32-bit -> 64-bit AP Trampoline (copied to 0x8000)
@@ -896,6 +962,7 @@ tp_x:              resq 1
 tp_out:            resq 1
 tp_M:              resq 1
 tp_K:              resq 1
+tp_kind:           resd 1
 
 alignb 64
 tp_done_arr:       resb OS_MAX_CPUS * 64

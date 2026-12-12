@@ -13,3 +13,7 @@ checkpoints/
 .venv/
 __pycache__/
 *.log
+node_modules
+scripts/.gpu-apt-installed.txt
+04-gpu-probe/probe
+04-gpu-probe/prog.spv

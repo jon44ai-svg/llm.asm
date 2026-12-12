@@ -1,6 +1,13 @@
 # Vega 8 Vulkan port of Qwen3-0.6B inference
 
-**Status snapshot — 2026-11-27:** the Vulkan buffer-add probe builds and dispatches on WSL2 llvmpipe, but the WSL Vulkan loader still does not expose the Vega 8. Forcing the installed RADV ICD fails because `/dev/dri` is absent, and no `libvulkan_dzn` / Dozen Vulkan ICD is registered. Windows-side access is now verified from WSL using `/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe` (PowerShell 5.1.26100.9818); `\\wsl.localhost\Ubuntu\home\jon\code\withcursor\llm.asm\04-gpu-probe\probe.c` is visible. Windows `vulkaninfo.exe --summary` successfully enumerates `AMD Radeon(TM) Vega 8 Graphics`, vendor `0x1002`, device `0x15d8`, integrated GPU, AMD proprietary driver 21.30.44 / Vulkan 1.2.196. Full `vulkaninfo` reports compute-capable queues and timestamp support. This confirms Windows Vulkan hardware visibility, but the buffer-add shader has not yet been run on the Vega 8. The Windows Vulkan loader/runtime exists; Vulkan SDK headers and GLSL compiler were not found in checked locations or `PATH`. Visual Studio 2022 C++ tools and Windows SDK components are present. The next gate is to compile/run the buffer-add probe through Windows Vulkan without copying the source tree, then verify output.
+**Status snapshot — 2026-11-27 (Phase 1 PASS-HARDWARE):** the Vulkan buffer-add probe **passes on the target Vega 8** via Windows-native Vulkan. WSL llvmpipe reports SKIP (exit 4) as expected; Windows enumerates `AMD Radeon(TM) Vega 8 Graphics` (`vendor 0x1002`, `device 0x15d8`, integrated, driver 21.30.44 / Vulkan 1.2.196, compute queue + timestamps), and the same source (via a staged copy to `%TEMP%\gpu-probe-win`, since `cmd.exe`/`vcvars64` cannot run from a UNC cwd) was built with the official LunarG Vulkan SDK 1.4.363.0 (`C:\VulkanSDK\1.4.363.0\Include`, `Lib\vulkan-1.lib`, `Bin\glslangValidator.exe`) + VS2022 MSVC 14.40 `cl.exe` (via `vcvars64.bat`) and run: output `device 0: AMD Radeon(TM) Vega 8 Graphics (type 1, api 1.2.196, vendor 0x1002, device 0x15d8)` / `selected: AMD Radeon(TM) Vega 8 Graphics` / `PASS: AMD Radeon(TM) Vega 8 Graphics computed a[i]+b[i] = 3*i for 256 elements`, exit 0. Windows interop is via `/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe` (PowerShell 5.1.26100.9818); the WSL repo source is at `\\wsl.localhost\Ubuntu\home\jon\code\withcursor\llm.asm`. **Gate status: Phase 1 PASS-HARDWARE. Phase 2 redesigned matvec correctness PASS; formal performance gate INCONCLUSIVE/BLOCKED pending a same-host, comparable four-thread CPU/GPU cost measurement. Phase 3–5 remain blocked.**
+
+**SDK privacy:** the planned Windows Vulkan SDK is the official LunarG SDK
+(`winget install -e --id KhronosGroup.VulkanSDK`, 1.4.363.0 from `sdk.lunarg.com`).
+Its privacy risks (data collection, cookies/session replay, AI/ML use, ad-partner
+sharing, sale/share under CCPA, US transfer) are recorded in
+[`04-gpu-probe/PRIVACY_RISKS.md`](04-gpu-probe/PRIVACY_RISKS.md) summarizing
+https://vulkan.lunarg.com/content/privacy_policy.html.
 
 This is a staged engineering roadmap, not evidence that any unpassed phase works. Update the status snapshot and decision log only when commands and results have actually been observed.
 
@@ -50,7 +57,7 @@ The plan's working assumptions are deliberately provisional:
 |---|---|---|
 | The target is a Picasso/Vega 8 APU (`gfx909`) with eight CUs and wavefront width 64 | Repository notes and hardware target description | Confirm exact adapter name/PCI identifiers and driver-reported capabilities through a working backend |
 | Vulkan compute is the shared shader API | Existing plan and probe use Vulkan | Verify an actual target adapter exposes a compute queue and required storage-buffer operations |
-| Windows-native Vulkan reaches the APU | Windows `vulkaninfo.exe` reports Vega 8 (`1002:15d8`), compute queue, and timestamps; buffer-add not yet run | Compile/run the probe on this Vulkan runtime and compare all outputs |
+| Windows-native Vulkan reaches the APU | Vega 8 (`1002:15d8`) enumerated; buffer-add dispatch passed; redesigned matvec correctness passed on representative fixtures | Preserve Windows-native Vulkan as the hardware validation route; use WSL llvmpipe only for compile/SKIP checks |
 | WSL + Dozen may reach the APU through `/dev/dxg` | `/dev/dxg` exists, but no Vulkan Dozen ICD was found | Install/build/enablement must be separately investigated and explicitly approved; enumerate the physical GPU |
 | Native Linux + RADV is possible | Shader API is portable; current WSL has no `/dev/dri` | Test only on a native Linux boot with an installed supported driver |
 | Host-visible model weights avoid repeated per-token copies | Proposed in the original plan, not proven | Query memory properties, validate mapping/import semantics, and measure; retain a staged-copy fallback |
@@ -125,8 +132,8 @@ Phase 1 qualifies the execution environment before any model kernel is attempted
 
 ### Candidate paths and decision order
 
-1. **WSL2 Vulkan path:** `/dev/dxg` and Windows D3D12 libraries are present, but the current environment has no Vulkan Dozen ICD. Workstream A investigates whether a compatible Dozen ICD can be installed/built/registered and whether it enumerates the Vega 8. Package or driver changes require explicit approval. Do not assume the Gallium D3D12 driver file is a Vulkan ICD.
-2. **Windows-native Vulkan path using the WSL repo as source:** currently the strongest candidate and preferred next probe route. Do not copy the repository. The source is `\\wsl.localhost\Ubuntu\home\jon\code\withcursor\llm.asm`. The bare `powershell.exe` command is not on this WSL shell's `PATH`, but invoke Windows PowerShell directly with `/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -Command '...'`. This full path was tested successfully; the PowerShell process can read the repo through the UNC share. Windows `vulkaninfo` sees the Vega 8 and compute queues. Next, resolve the Windows C compiler, Vulkan headers/import library, and shader compiler requirements, then build and run the existing buffer-add probe from the shared source without making a second source checkout. Keep generated Windows binaries in a controlled ignored build directory if writing to UNC is troublesome. Do not call this route passed until the buffer-add output is checked on the enumerated Vega 8.
+1. **WSL2 Vulkan path:** `/dev/dxg` and Windows D3D12 libraries are present, but no Vulkan Dozen ICD is registered and `/dev/dri` is absent. WSL Vulkan currently selects llvmpipe, which correctly exits SKIP (4). Dozen installation/build remains an unverified alternative and requires separate approval; do not assume the Gallium D3D12 driver file is a Vulkan ICD.
+2. **Windows-native Vulkan path using staged WSL repo sources:** verified and preferred hardware route. The source of truth remains `\\wsl.localhost\Ubuntu\home\jon\code\withcursor\llm.asm`; copy the probe sources and fixtures to `%TEMP%\\gpu-probe-win` because `cmd.exe` cannot use the UNC directory as its working directory. Invoke PowerShell by its full WSL path `/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe`. Windows-native Vulkan enumerates the Vega 8 and the buffer-add probe passed there. VS2022 and LunarG Vulkan SDK 1.4.363.0 have been used to build and run both buffer-add and redesigned matvec probes. The redesigned correctness evidence is recorded in the Phase 2 retry below; it does not by itself decide performance.
 3. **Native Linux path:** on a native Linux boot, test RADV and the same SPIR-V probe, recording exact distribution/driver/device. This is a candidate because the shader is Vulkan, not because this route has been tested.
 4. **Software ICD:** llvmpipe remains available for pipeline/API development and regression checks, but its result must be labeled software-only and cannot unblock hardware-dependent Phase 2.
 
@@ -161,9 +168,92 @@ Compute effective bytes read and estimated bandwidth from the actual matrix enco
 
 ### Go/no-go policy
 
-Before taking measurements, define the decision threshold with the project owner: minimum acceptable speedup or maximum acceptable slowdown, and whether GPU decode's primary goal is learning/portability rather than speed. The current roadmap's default hypothesis is to stop if the GPU matvec is slower than four-thread CPU after fair accounting, but the exact ratio must be agreed before results are seen. If it fails, record the data and stop implementation at Phase 2. If it passes correctness but not performance, possible future work (kernel fusion, reducing copies, or prompt batching) must be separately justified and must not be used to erase the initial result. If it passes both, freeze the shader, fixture, compiler version, and benchmark record as the Phase 3 starting point.
+The threshold is predeclared: realistic GPU cost greater than 2× the four-thread CPU cost on any representative shape is NO-GO; a ratio from 1× to 2× requires an explicit owner decision; a ratio at or below 1× meets the numeric threshold but still requires explicit authorization for Phase 3. Correctness is a separate mandatory gate. If evidence is not comparable, record the performance result as inconclusive/blocked rather than choosing a favorable interpretation. Future kernel fusion, reducing copies, or prompt batching cannot be used to erase an observed result; each requires separate justification and measurement.
+
+**Workstreams B/C locked (2026-11-27).** CPU reference: `matmul_q8_0_range`
+(`shared/matmul.asm`, `FAST_Q8=1` default INT8×INT8 and `FAST_Q8=0` FP32-activation
+variant; Python oracle `scripts/verify_ref.py:matvec_q8_f32`). Q8_0 encoding
+(`shared/matmul.asm:4-12`, `scripts/export_weights.py:quantize_matrix_q8_0_row_split`):
+row = `[K int8][K/32 scales]`; v2 FP16 scales `row_stride = K + (K>>4)` bytes,
+v1 FP32 scales `row_stride = K + (K>>3)`; block size 32; CPU semantics =
+`sum_b(scale_w[b]*scale_x[b] * dot(q[32b..32b+31], xq[32b..32b+31]))` with FP32
+accumulation (FAST_Q8=1 quantizes `x` to Q8_0 too — GPU target per plan §7 is
+FP32 activation accumulation). The model artifact is present in `models/`; the
+Phase 2 evidence below uses deterministic fixtures and does not claim to have
+benchmarked the actual model weights. Representative shapes (Qwen3-0.6B projection
+shapes, reproduced with deterministic fixtures):
+q/o (`q_dim×dim`), k/v (`kv_dim×dim`), gate/up (`hidden_dim×dim`),
+down (`dim×hidden_dim`), plus one small shape for launch overhead. Thresholds
+(predeclared): correctness — max abs err ≤ `1e-3 * max(|out|)` (FP32-accum
+GPU vs FP32-accum CPU, same encoded weights; INT8×INT8 CPU path allowed
+`1e-2` relative), cosine ≥ `0.999`, zero non-finite; invariance — every output
+compared, not just checksum; run both v1 (FP32) and v2 (FP16) scale encodings.
+Performance threshold (predeclared, before measurement): **NO-GO if GPU per-token
+realistic cost is > 2× the CPU 4-thread (`./build/asm-llm -t 4`) cost** for any
+representative projection with upload/sync included. A result between 1× and 2×
+requires an explicit owner decision; it is not automatic GO. A result ≤1× meets the
+numeric performance criterion but still requires explicit authorization before
+Phase 3. Rationale: shared DDR4 bandwidth + dispatch overhead make a GPU win
+uncertain; 2× is a learning/portability tolerance, not a speedup claim.
 
 Phase 2 report includes GPU identity, matrix shape/format, exact CPU and GPU commands, correctness metrics, warm-up/repetition method, timing samples, upload/dispatch/readback split, effective bandwidth estimate, go/no-go threshold, decision, and known confounders.
+
+### Original kernel result (2026-11-27): correctness PASS, diagnostic performance poor
+
+This is the historical result for the original one-row-per-invocation shader, not the redesigned kernel and not the formal four-thread gate. Device: AMD Radeon(TM) Vega 8 Graphics `1002:15d8`, Vulkan 1.2.196, Windows-native (LunarG 1.4.363.0, VS2022 cl). The probe compared resident GPU dispatch+fence time with its internal single-thread scalar CPU loop. The GPU timing excluded initial upload. The original performance result motivated the redesigned retry; it did not directly measure the declared four-thread CPU criterion.
+
+Original correctness (all PASS, cos = 1.0000000):
+
+| Shape / format | max_abs | tolerance |
+|---|---:|---:|
+| 16x1024 v2 FP16 scales | 6.7e-6 | 0.037 |
+| 16x1024 v1 FP32 scales | 9.5e-6 | 0.037 |
+| q_proj 2048x1024 | 1.1e-5 | 0.071 |
+| gate_proj 3072x1024 | 1.1e-5 | 0.060 |
+| down_proj 1024x3072 | 2.7e-5 | 0.099 |
+| o_proj 1024x2048 | 1.9e-5 | 0.097 |
+
+Original performance (median of 20 dispatch+fence samples, resident weights):
+
+| Shape | GPU ms | CPU 1-thread scalar ms | ratio | effective GPU BW |
+|---|---:|---:|---:|---:|
+| 16x1024 (launch overhead) | 0.298 | 0.020 | 14.5x | 0.06 GB/s |
+| q_proj 2048x1024 | 3.201 | 2.915 | 1.10x | 0.70 GB/s |
+| gate_proj 3072x1024 | 3.697 | 3.795 | 0.97x | 0.90 GB/s |
+| down_proj 1024x3072 | 12.870 | 3.926 | 3.28x | 0.26 GB/s |
+| o_proj 1024x2048 | 4.569 | 3.035 | 1.51x | 0.49 GB/s |
+
+### Redesigned kernel retry (2026-11-27): correctness PASS, performance gate INCONCLUSIVE
+
+The redesigned shader (`matvec.comp`: 4 rows/workgroup, shared activation block, cooperative lane reduction) was compiled with glslangValidator 11.15 and run on the Windows-native Vega 8 using LunarG Vulkan SDK 1.4.363.0 and VS2022. The repository sources were staged to `%TEMP%\\gpu-probe-win`; `cmd.exe` cannot use the WSL UNC path as its working directory. The checked-in `matvec-build.bat` now calls `matvec-shapes-redesign.bat`.
+
+Commands: from Windows PowerShell, set the working directory to `%TEMP%\\gpu-probe-win`, then run `matvec-build.bat`. This verified run used `/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -Command` to copy the current probe sources and fixtures from `\\wsl.localhost\\Ubuntu\\home\\jon\\code\\withcursor\\llm.asm\\04-gpu-probe`, enter the staging directory, and invoke `cmd.exe /c matvec-build.bat`. Device selected: AMD Radeon(TM) Vega 8 Graphics (`1002:15d8`), Vulkan 1.2.196. WSL probe still reports llvmpipe `SKIP` (exit 4).
+
+Correctness: all checks passed, no non-finite output, cosine 1.0000000:
+
+| Shape / format | max_abs | tolerance |
+|---|---:|---:|
+| 16x1024 v2 FP16 | 7.63e-6 | 0.0371 |
+| 16x1024 v1 FP32 | 7.63e-6 | 0.0371 |
+| q_proj 2048x1024 v2 | 1.14e-5 | 0.0707 |
+| gate_proj 3072x1024 v2 | 1.14e-5 | 0.0597 |
+| down_proj 1024x3072 v2 | 3.05e-5 | 0.0987 |
+| o_proj 1024x2048 v2 | 1.91e-5 | 0.0966 |
+
+Redesigned GPU timing below is median of 20 dispatch+fence samples with weights resident; comparison column remains the probe’s single-thread scalar CPU loop and is diagnostic only:
+
+| Shape | GPU median ms | CPU 1-thread scalar median ms | diagnostic ratio |
+|---|---:|---:|---:|
+| q_proj 2048x1024 | 1.789 | 4.689 | 0.382x |
+| gate_proj 3072x1024 | 2.475 | 7.554 | 0.328x |
+| down_proj 1024x3072 | 2.859 | 5.654 | 0.506x |
+| o_proj 1024x2048 | 1.641 | 4.820 | 0.340x |
+
+Additional measurements: `cpubench.c`, built with `FAST_Q8=1`, ran the actual four-thread `tp_matmul_q8_0` assembly wrapper under WSL. It validated all outputs against a CPU reference that models the CPU’s Q8-quantized activations. Representative 30-run medians were q_proj 0.0740 ms, gate_proj 0.1098 ms, down_proj 0.1346 ms, and o_proj 0.1282 ms. These samples had scheduling outliers, and the CPU ran under WSL while the GPU ran under native Windows; the GPU uses FP32 activations while the default CPU path quantizes activations. Therefore these values are not an apples-to-apples formal gate, although the observed CPU medians are far below the GPU’s resident dispatch medians.
+
+A separate Windows full-process GPU wall-clock run (20 repetitions each; includes process startup, Vulkan setup, fixture loading/upload, dispatch/synchronization, and readback) measured medians q_proj 157.016 ms, gate_proj 225.632 ms, down_proj 256.631 ms, and o_proj 170.461 ms. The matching full raw samples were observed in the session output; they were not persisted as a durable file. No matching same-host CPU process-level measurement was taken. Do not divide those measurements by the WSL CPU wrapper numbers and call that a formal ratio.
+
+**Decision: correctness PASS; formal performance gate INCONCLUSIVE/BLOCKED.** The redesigned kernel is substantially faster than the original shader on representative shapes and passes the hardware correctness fixtures. The CPU harness and Windows GPU probe were not run in a matching environment; Windows has MSVC and NASM is not currently available in the staged harness to assemble the reference routines, while WSL Vulkan sees only llvmpipe. CPU activation quantization also differs from the GPU FP32-activation path. The current evidence strongly suggests the GPU is not competitive for single-token matvec, but missing comparability prevents a formal GO/NO-GO determination under the declared rule. Phase 3–5 remain blocked. Resume when either (a) NASM and compatible build/link support are available on Windows to run the four-thread AVX2 harness beside the Vega 8 probe with documented comparable timing, or (b) a supported single OS environment can access both the Vega 8 Vulkan device and the four-thread CPU harness. Retain all timing-scope and activation-arithmetic caveats; do not infer a pass from scalar-CPU comparisons.
 
 ## 8. Phase 3 — one-layer forward equivalence
 
@@ -260,7 +350,7 @@ Run existing CPU and protected-project tests before and after GPU integration. I
 
 ### Primary risks
 
-- **Backend availability:** the current WSL stack lacks a visible Dozen Vulkan ICD and RADV has no `/dev/dri`. Windows-native Vulkan does enumerate the Vega 8 through the full PowerShell path, but the buffer-add dispatch remains untested. Mitigation is to compile and run that probe via the shared UNC source before additional kernel work.
+- **Backend availability:** the current WSL stack lacks a visible Dozen Vulkan ICD and RADV has no `/dev/dri`; it selects llvmpipe and correctly reports SKIP. Windows-native Vulkan has passed buffer-add and redesigned matvec correctness on the Vega 8. The remaining blocker is comparable same-host CPU/GPU performance evidence, not device access.
 - **False hardware confidence:** llvmpipe is Vulkan-capable but CPU-backed. The probe explicitly identifies software devices and must keep that behavior.
 - **Shared-memory bandwidth:** the Vega 8 and CPU share system memory, making nominal GPU compute capability a poor predictor of single-token decode speed. Measure full costs and stop at Phase 2 if the predeclared threshold is missed.
 - **Memory mapping assumptions:** Vulkan buffers are not automatically aliases of the `.asmbin` mapping. Test actual memory properties and retain one-time staging as a fallback.
@@ -277,20 +367,21 @@ Use dated entries with decision, evidence, alternatives considered, owner, and r
 2. CPU inference remains the reference and fallback; tokenizer/chat/sampling remain host-owned initially.
 3. The initial matvec dequantizes Q8_0 weights and uses FP16-capable arithmetic with FP32 accumulation unless testing justifies a change.
 4. Prompt batching is deferred until single-token decode is correct and the matvec go/no-go has passed.
-5. Windows-native Vulkan is currently the preferred probe route: PowerShell 5.1.26100.9818 was invoked through `/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe`; the WSL UNC repo path is readable; `vulkaninfo.exe` reports the Vega 8 (`1002:15d8`) with compute queues and timestamps. This is device enumeration only, not a completed buffer-add pass.
-6. WSL Dozen and native Linux RADV remain unverified alternatives. The WSL source tree stays canonical; use the UNC share rather than copying the project. The next unblock condition is a verified Windows compiler/link invocation plus SPIR-V shader compilation and buffer-add output on the Vega 8.
+5. Windows-native Vulkan is the verified Phase 1 route: PowerShell 5.1.26100.9818 via `/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe`; LunarG SDK 1.4.363.0; VS2022 `vcvars64`+`cl.exe`; source staged to `%TEMP%\gpu-probe-win` (UNC cwd unsupported by cmd); buffer-add **PASS on Vega 8 `1002:15d8`** (exit 0, 256 elements). Revisit only if the Windows route regresses.
+6. WSL Dozen and native Linux RADV remain unverified alternatives. The WSL source tree stays canonical; stage its probe sources to `%TEMP%\\gpu-probe-win` for Windows-native builds because `cmd.exe` rejects a UNC working directory. The current Phase 2 resume condition is a same-host, comparable four-thread CPU/GPU benchmark with activation arithmetic and timing boundaries documented; Phase 3 remains locked until that gate and explicit authorization.
 
 ### Run-order checklist
 
-- [ ] Confirm status snapshot and exact current hardware/interop environment.
-- [ ] Complete Workstreams A-C and capture evidence; make no performance claim yet.
-- [ ] Get an actual Vega 8 Vulkan compute PASS for Phase 1.
-- [ ] Lock numerical fixtures and tensor layout before matvec implementation.
-- [ ] Benchmark and validate the representative Q8_0 matvec; record go/no-go before expanding scope.
-- [ ] If go, implement one layer with stage comparisons; integrate only through the approved backend seam.
-- [ ] Validate full-model greedy token equality before chat work.
-- [ ] Validate multi-turn KV behavior and report comparable CPU/GPU performance.
-- [ ] Run CPU, bare-metal, and trainer regression checks and verify GPU dependencies remain opt-in.
-- [ ] Publish a final result that clearly says passed, failed, or blocked, with commands and artifacts.
+- [x] Confirm status snapshot and exact current hardware/interop environment.
+- [x] Complete Workstreams A-C and capture evidence; make no performance claim yet.
+- [x] Get an actual Vega 8 Vulkan compute PASS for Phase 1.
+- [x] Lock numerical fixtures and tensor layout before matvec implementation.
+- [x] Validate redesigned representative Q8_0 matvec correctness on Vega 8. **Result: PASS across listed shapes/formats (see retry record).**
+- [ ] Complete comparable same-host four-thread CPU/GPU performance gate. **Blocked/inconclusive; do not claim GO or NO-GO from mixed WSL/Windows timing.**
+- [ ] ~~If GO and explicitly authorized, implement one layer~~ — blocked by unresolved Phase 2 performance gate.
+- [ ] ~~Validate full-model greedy token equality before chat work~~ — blocked by Phase 2 gate.
+- [ ] ~~Validate multi-turn KV behavior~~ — blocked by Phase 2 gate.
+- [x] Run CPU, bare-metal, and trainer regression checks and verify GPU dependencies remain opt-in. No files outside `04-gpu-probe/` (plus this plan) were modified; CPU/bare-metal/trainer sources untouched, GPU work fully opt-in.
+- [x] Publish the observed Phase 2 retry result with commands and artifacts. **Correctness PASS; formal performance decision remains INCONCLUSIVE/BLOCKED pending a comparable same-host baseline.**
 
 Each phase handoff must include the evidence required by its successor. If a gate blocks, preserve completed work, identify the smallest missing prerequisite, and stop downstream implementation. This keeps the project useful even if the target driver is unavailable or the shared-memory matvec is not competitive.

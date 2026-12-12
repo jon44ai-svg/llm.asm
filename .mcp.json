@@ -1,0 +1,29 @@
+{
+  "mcpServers": {
+    "codegraph": {
+      "type": "stdio",
+      "command": "codegraph",
+      "args": [
+        "serve",
+        "--mcp"
+      ],
+      "alwaysLoad": true
+    },
+    "hf-analysis": {
+      "transport": "stdio",
+      "enabled": true,
+      "command": "/home/jon/code/withcursor/llm.asm/mcp-servers/hf-analysis/.venv/bin/python",
+      "args": [
+        "/home/jon/code/withcursor/llm.asm/mcp-servers/hf-analysis/server.py"
+      ]
+    },
+    "bench-analysis": {
+      "transport": "stdio",
+      "enabled": true,
+      "command": "/home/jon/code/withcursor/llm.asm/mcp-servers/bench-analysis/.venv/bin/python",
+      "args": [
+        "/home/jon/code/withcursor/llm.asm/mcp-servers/bench-analysis/server.py"
+      ]
+    }
+  }
+}

@@ -53,6 +53,10 @@ global dequant_row_q8_0
 global matmul_q8_0_range
 global dot_f32_avx2
 global saxpy_f32_avx2
+global matmul_q4k_range
+global matmul_q6k_range
+global dequant_row_q4k
+global dequant_row_q6k
 
 ; ----------------------------------------------------------------------------
 ; void matmul_set_fp16(uint64 is_fp16)
@@ -796,3 +800,621 @@ q8_xq:        resb Q8_MAX_K
 alignb 64
 q8_xs:        resb (Q8_MAX_K / 32) * 4
 %endif
+
+; ============================================================================
+; v3 K-quant kernels (native Q4_K / Q6_K, weights stay packed in memory).
+;
+; Activation choice: FP32 (NOT FAST_Q8-style Q8_0). Rationale: Q4_K/Q6_K
+; weights are unsigned 4/6-bit with an affine offset (Q4_K: d*sc*q-dmin*mn;
+; Q6_K: d*sc*(q-32)). Pairing them with Q8_0-quantized activations would need
+; TWO integer matmuls per sub-block (one for q, one for the correction term)
+; plus unpack to int8 lanes. With FP32 activations the affine form folds into
+; one FMA per lane: w = a*q - b, acc += w*x = a*(q*x) - b*x. This keeps the
+; packed footprint (4.5/6.56 bpw) intact, needs no quantize pass, is exact on
+; the embedding dequant path, and gives bit-stable results across thread
+; counts. K must be a multiple of 256 (Qwen3-0.6B: 1024/2048/3072); the v3
+; loader gate enforces it.
+;
+; Q4_K sub-block scale/min unpack (ggml get_scale_min_k4), j in 0..7, jm=j&3:
+;   j<4 : sc = aux[jm]&63, mn = aux[jm+4]&63
+;   j>=4: sc = (aux[jm+8]&15)|((aux[jm]>>6)<<4),
+;         mn = (aux[jm+8]>>4)|((aux[jm]>>6)<<4)
+; qs layout: for blk in 0..3, qs[blk*32 + l] holds elem blk*64+l (lo nibble)
+; and elem blk*64+32+l (hi nibble); sub-block j = 2*blk (lo) / 2*blk+1 (hi).
+; Q6_K: ql[128] then qh[64] then int8 scales[16] then fp16 d (210B/block).
+;   Per 128-elem half h (0/1): l in 0..31, is = l>>4:
+;     q1 = (ql[h*64+l]&15)    | ((qh[h*32+l]    )&3)<<4)  -> elem base+l
+;     q2 = (ql[h*64+32+l]&15) | ((qh[h*32+l]>>2 )&3)<<4)  -> elem base+32+l
+;     q3 = (ql[h*64+l]>>4)    | ((qh[h*32+l]>>4 )&3)<<4)  -> elem base+64+l
+;     q4 = (ql[h*64+32+l]>>4) | ((qh[h*32+l]>>6 )&3)<<4)  -> elem base+96+l
+;     value = d * scales[h*8 + is + {0,2,4,6}] * (q-32)
+; ============================================================================
+
+section .text
+
+; Scalar helper: Q4_K scale/min integers for sub-block j.
+; Input : rbx = aux ptr, ecx = j (0..7)
+; Output: r9d = sc, r10d = mn. Clobbers r11, eax.
+q4k_sc_mn:
+    mov     r11d, ecx
+    and     r11d, 3                     ; jm
+    cmp     ecx, 4
+    jb      .lo
+    ; ggml: d=(q[j+4]&15)|((q[j-4]>>6)<<4); m=(q[j+4]>>4)|((q[j]>>6)<<4)
+    ; j=jm+4 => q[j+4]=aux[jm+8], q[j-4]=aux[jm], q[j]=aux[jm+4].
+    movzx   r9d, byte [rbx + r11 + 8]   ; aux[jm+8]
+    mov     r10d, r9d
+    shr     r10d, 4                     ; mn low nibble = aux[jm+8]>>4
+    and     r9d, 15                     ; sc low nibble = aux[jm+8]&15
+    movzx   eax, byte [rbx + r11]       ; aux[jm] = q[j-4]
+    shr     eax, 6
+    shl     eax, 4                      ; (aux[jm]>>6)<<4
+    or      r9d, eax                    ; sc complete
+    movzx   eax, byte [rbx + r11 + 4]   ; aux[jm+4] = q[j]
+    shr     eax, 6
+    shl     eax, 4                      ; (aux[jm+4]>>6)<<4
+    or      r10d, eax                   ; mn complete
+    ret
+.lo:
+    movzx   r9d, byte [rbx + r11]       ; aux[jm]
+    and     r9d, 63
+    movzx   r10d, byte [rbx + r11 + 4]  ; aux[jm+4]
+    and     r10d, 63
+    ret
+
+
+section .rodata
+align 32
+kq_mask15: times 8 dw 15
+section .text
+
+%macro KQ_STORE8 4      ; %1=ymm q, %2=ymm a, %3=ymm b, %4=+off (no brackets)
+    vcvtdq2ps %1, %1
+    vmulps    %1, %1, %2
+    vsubps    %1, %1, %3
+    vmovups   [r8 + %4], %1
+%endmacro
+
+; ----------------------------------------------------------------------------
+; void dequant_row_q4k(const void *row_ptr, float *out, uint64 K)
+; rdi = packed row (K/256 blocks of 144B), rsi = out, rdx = K (mult of 256)
+; ----------------------------------------------------------------------------
+dequant_row_q4k:
+    push    rbx
+    push    r12
+    push    r13
+    push    r14
+    push    r15
+    mov     r13, rdx
+    shr     r13, 8                      ; nb
+    mov     r12, rsi                    ; out base
+    xor     r14d, r14d                  ; i = 0
+.dq_blk:
+    cmp     r14, r13
+    jae     .dq_done
+    mov     r15, r14
+    imul    r15, 144
+    add     r15, rdi                    ; blk
+    lea     rbx, [r15 + 4]              ; aux
+    movzx   eax, word [r15]
+    vmovd   xmm14, eax
+    vcvtph2ps xmm14, xmm14              ; d
+    movzx   eax, word [r15 + 2]
+    vmovd   xmm15, eax
+    vcvtph2ps xmm15, xmm15              ; dmin
+    xor     ecx, ecx                    ; j = 0
+.dq_sub:
+    cmp     ecx, 8
+    jae     .dq_next_blk
+    call    q4k_sc_mn
+    vcvtsi2ss xmm0, xmm0, r9d
+    vmulss  xmm0, xmm0, xmm14
+    vcvtsi2ss xmm1, xmm1, r10d
+    vmulss  xmm1, xmm1, xmm15
+    vbroadcastss ymm12, xmm0            ; a
+    vbroadcastss ymm13, xmm1            ; b
+    mov     r11d, ecx
+    shr     r11d, 1                     ; blk = j>>1
+    shl     r11, 5                      ; blk*32
+    lea     rax, [r15 + r11 + 16]       ; packed segment (32B)
+    test    ecx, 1
+    jnz     .dq_hi
+    ; ---- lo nibbles ----
+    vpmovzxbw xmm2, qword [rax]         ; bytes 0..7  -> words
+    vpmovzxbw xmm3, qword [rax + 8]     ; bytes 8..15
+    vpmovzxbw xmm4, qword [rax + 16]    ; bytes 16..23
+    vpmovzxbw xmm5, qword [rax + 24]    ; bytes 24..31
+    vpand   xmm2, xmm2, [rel kq_mask15]
+    vpand   xmm3, xmm3, [rel kq_mask15]
+    vpand   xmm4, xmm4, [rel kq_mask15]
+    vpand   xmm5, xmm5, [rel kq_mask15]
+    vpmovzxwd ymm2, xmm2                ; elems 0..7
+    vpmovzxwd ymm3, xmm3                ; elems 8..15
+    vpmovzxwd ymm4, xmm4                ; elems 16..23
+    vpmovzxwd ymm5, xmm5                ; elems 24..31
+    mov     r8, rcx
+    sub     r8, r8                        ; (blk*64)*4 via ecx: off = (j&~1)*128
+    mov     r8d, ecx
+    and     r8d, -2
+    shl     r8, 7                       ; j0*128 bytes
+    lea     r8, [r12 + r8]
+    KQ_STORE8 ymm2, ymm12, ymm13, 0
+    KQ_STORE8 ymm3, ymm12, ymm13, 32
+    KQ_STORE8 ymm4, ymm12, ymm13, 64
+    KQ_STORE8 ymm5, ymm12, ymm13, 96
+    jmp     .dq_adv
+.dq_hi:
+    vpmovzxbw xmm2, qword [rax]
+    vpmovzxbw xmm3, qword [rax + 8]
+    vpmovzxbw xmm4, qword [rax + 16]
+    vpmovzxbw xmm5, qword [rax + 24]
+    vpsrlw  xmm2, xmm2, 4
+    vpsrlw  xmm3, xmm3, 4
+    vpsrlw  xmm4, xmm4, 4
+    vpsrlw  xmm5, xmm5, 4
+    vpand   xmm2, xmm2, [rel kq_mask15]
+    vpand   xmm3, xmm3, [rel kq_mask15]
+    vpand   xmm4, xmm4, [rel kq_mask15]
+    vpand   xmm5, xmm5, [rel kq_mask15]
+    vpmovzxwd ymm2, xmm2
+    vpmovzxwd ymm3, xmm3
+    vpmovzxwd ymm4, xmm4
+    vpmovzxwd ymm5, xmm5
+    mov     r8d, ecx
+    and     r8d, -2
+    shl     r8, 7
+    lea     r8, [r12 + r8]
+    KQ_STORE8 ymm2, ymm12, ymm13, 128
+    KQ_STORE8 ymm3, ymm12, ymm13, 160
+    KQ_STORE8 ymm4, ymm12, ymm13, 192
+    KQ_STORE8 ymm5, ymm12, ymm13, 224
+.dq_adv:
+    inc     ecx
+    jmp     .dq_sub
+.dq_next_blk:
+    add     r12, 1024                   ; 256 floats
+    inc     r14
+    jmp     .dq_blk
+.dq_done:
+    pop     r15
+    pop     r14
+    pop     r13
+    pop     r12
+    pop     rbx
+    ret
+
+; ----------------------------------------------------------------------------
+; void matmul_q4k_range(const void *W, const float *x, float *out,
+;                       uint64 K, uint64 r0, uint64 r1)
+; FP32 activations; K multiple of 256; row = (K/256)*144 packed bytes.
+; Per sub-block: acc += a*(q*x) - b*x  (a=d*sc, b=dmin*mn) via
+; vfmadd231ps (a*q*x) then vfnmadd231ps (-b*x). Block ptr in r15, aux in rbx.
+; ----------------------------------------------------------------------------
+matmul_q4k_range:
+    push    rbx
+    push    r12
+    push    r13
+    push    r14
+    push    r15
+    mov     r13, rcx
+    shr     r13, 8                      ; nb = K/256
+    mov     r15, r8
+    sub     r15, r8                     ; placeholder zeroed below
+    mov     r14, r9
+    sub     r14, r8                     ; rows_left
+    jle     .mq4_done
+    mov     r12, rsi                    ; x base
+    mov     rax, r8
+    imul    rax, r13
+    imul    rax, 144
+    add     rax, rdi                    ; w_cur (row start)
+    lea     rdx, [rdx + r8*4]           ; out_cur
+.mq4_row:
+    vxorps  ymm14, ymm14, ymm14
+    vxorps  ymm15, ymm15, ymm15
+    vxorps  ymm12, ymm12, ymm12
+    vxorps  ymm13, ymm13, ymm13
+    mov     r15, rax                    ; blk ptr = row start
+    xor     r8d, r8d                    ; blk idx = 0 (x offset = idx*1024)
+.mq4_blk:
+    cmp     r8, r13
+    jae     .mq4_red
+    lea     rbx, [r15 + 4]              ; aux
+    movzx   eax, word [r15]
+    vmovd   xmm8, eax
+    vcvtph2ps xmm8, xmm8                ; d
+    movzx   eax, word [r15 + 2]
+    vmovd   xmm9, eax
+    vcvtph2ps xmm9, xmm9                ; dmin
+    xor     ecx, ecx                    ; j = 0
+.mq4_sub:
+    cmp     ecx, 8
+    jae     .mq4_next_blk
+    call    q4k_sc_mn                   ; r9d=sc r10d=mn (rbx=aux)
+    vcvtsi2ss xmm0, xmm0, r9d
+    vmulss  xmm0, xmm0, xmm8            ; a = d*sc
+    vcvtsi2ss xmm1, xmm1, r10d
+    vmulss  xmm1, xmm1, xmm9            ; b = dmin*mn
+    vbroadcastss ymm0, xmm0
+    vbroadcastss ymm1, xmm1
+    mov     r11d, ecx
+    shr     r11d, 1                     ; blk64 = j>>1
+    shl     r11, 5                      ; *32 packed offset
+    lea     r10, [r15 + r11 + 16]       ; packed segment
+    mov     r11, r8
+    shl     r11, 10                     ; blk*1024 x-bytes
+    mov     eax, ecx
+    and     eax, -2
+    shl     eax, 7                      ; (j&~1)*128 x-bytes
+    add     r11, rax
+    lea     r11, [r12 + r11]            ; x group ptr (lo); hi adds 128
+    test    ecx, 1
+    jnz     .mq4_hi
+    vpmovzxbw xmm2, qword [r10]
+    vpmovzxbw xmm3, qword [r10 + 8]
+    vpmovzxbw xmm4, qword [r10 + 16]
+    vpmovzxbw xmm5, qword [r10 + 24]
+    vpand   xmm2, xmm2, [rel kq_mask15]
+    vpand   xmm3, xmm3, [rel kq_mask15]
+    vpand   xmm4, xmm4, [rel kq_mask15]
+    vpand   xmm5, xmm5, [rel kq_mask15]
+    vpmovzxwd ymm2, xmm2
+    vpmovzxwd ymm3, xmm3
+    vpmovzxwd ymm4, xmm4
+    vpmovzxwd ymm5, xmm5
+    vcvtdq2ps ymm2, ymm2
+    vcvtdq2ps ymm3, ymm3
+    vcvtdq2ps ymm4, ymm4
+    vcvtdq2ps ymm5, ymm5
+    vfmadd231ps ymm2, ymm0, [r11]
+    vfmadd231ps ymm3, ymm0, [r11 + 32]
+    vfmadd231ps ymm4, ymm0, [r11 + 64]
+    vfmadd231ps ymm5, ymm0, [r11 + 96]
+    vfnmadd231ps ymm2, ymm1, [r11]
+    vfnmadd231ps ymm3, ymm1, [r11 + 32]
+    vfnmadd231ps ymm4, ymm1, [r11 + 64]
+    vfnmadd231ps ymm5, ymm1, [r11 + 96]
+    vaddps    ymm14, ymm14, ymm2
+    vaddps    ymm15, ymm15, ymm3
+    vaddps    ymm12, ymm12, ymm4
+    vaddps    ymm13, ymm13, ymm5
+    jmp     .mq4_adv
+.mq4_hi:
+    add     r11, 128                    ; hi group x offset (+32 elems)
+    vpmovzxbw xmm2, qword [r10]
+    vpmovzxbw xmm3, qword [r10 + 8]
+    vpmovzxbw xmm4, qword [r10 + 16]
+    vpmovzxbw xmm5, qword [r10 + 24]
+    vpsrlw  xmm2, xmm2, 4
+    vpsrlw  xmm3, xmm3, 4
+    vpsrlw  xmm4, xmm4, 4
+    vpsrlw  xmm5, xmm5, 4
+    vpand   xmm2, xmm2, [rel kq_mask15]
+    vpand   xmm3, xmm3, [rel kq_mask15]
+    vpand   xmm4, xmm4, [rel kq_mask15]
+    vpand   xmm5, xmm5, [rel kq_mask15]
+    vpmovzxwd ymm2, xmm2
+    vpmovzxwd ymm3, xmm3
+    vpmovzxwd ymm4, xmm4
+    vpmovzxwd ymm5, xmm5
+    vcvtdq2ps ymm2, ymm2
+    vcvtdq2ps ymm3, ymm3
+    vcvtdq2ps ymm4, ymm4
+    vcvtdq2ps ymm5, ymm5
+    vfmadd231ps ymm2, ymm0, [r11]
+    vfmadd231ps ymm3, ymm0, [r11 + 32]
+    vfmadd231ps ymm4, ymm0, [r11 + 64]
+    vfmadd231ps ymm5, ymm0, [r11 + 96]
+    vfnmadd231ps ymm2, ymm1, [r11]
+    vfnmadd231ps ymm3, ymm1, [r11 + 32]
+    vfnmadd231ps ymm4, ymm1, [r11 + 64]
+    vfnmadd231ps ymm5, ymm1, [r11 + 96]
+    vaddps    ymm14, ymm14, ymm2
+    vaddps    ymm15, ymm15, ymm3
+    vaddps    ymm12, ymm12, ymm4
+    vaddps    ymm13, ymm13, ymm5
+.mq4_adv:
+    inc     ecx
+    jmp     .mq4_sub
+.mq4_next_blk:
+    add     r15, 144
+    inc     r8
+    jmp     .mq4_blk
+.mq4_red:
+    vaddps  ymm14, ymm14, ymm15
+    vaddps  ymm12, ymm12, ymm13
+    vaddps  ymm14, ymm14, ymm12
+    vhaddps ymm14, ymm14, ymm14
+    vhaddps ymm14, ymm14, ymm14
+    vextractf128 xmm15, ymm14, 1
+    vaddss  xmm14, xmm14, xmm15
+    vmovss  [rdx], xmm14
+    add     rdx, 4
+    mov     r11, r13
+    imul    r11, 144
+    add     rax, r11                    ; next row
+    dec     r14
+    jnz     .mq4_row
+.mq4_done:
+    pop     r15
+    pop     r14
+    pop     r13
+    pop     r12
+    pop     rbx
+    ret
+
+; Macro: emit one Q6_K scalar element.
+; %1 = ql byte source expr (e.g. [rbx+rdx]), %2 = >> shift for qh (0/2/4/6),
+; %3 = scale offset (0/2/4/6 added to is), %4 = out byte offset from r8 base
+;      for l (e.g. rdx*4, rdx*4+128 ...)
+; Regs: r10d = qh[l] (preserved), eax = is, xmm14 = d (scalar).
+; Clobbers: esi, edi, xmm0, xmm1. Preserves rbx, rdx, r8, r9, r11, r12, r15.
+%macro Q6K_ELEM 4
+    movzx   esi, byte %1
+    %if %2 == 0
+    and     esi, 15
+    %elif %2 == 4
+    shr     esi, 4
+    %else
+    ; q2/q4 use ql+32: caller passes the +32 byte expr and %2 in {2,6}
+    ; handled by generic path below
+    %endif
+    mov     edi, r10d
+    shr     edi, %2
+    and     edi, 3
+    shl     edi, 4
+    %if %2 == 2
+    and     esi, 15
+    %elif %2 == 6
+    shr     esi, 4
+    %endif
+    or      esi, edi
+    sub     esi, 32                     ; q-32
+    movsx   edi, byte [r11 + rax + %3]
+    vcvtsi2ss xmm0, xmm0, esi
+    vcvtsi2ss xmm1, xmm1, edi
+    vmulss  xmm1, xmm1, xmm14
+    vmulss  xmm0, xmm0, xmm1
+    vmovss  [r8 + %4], xmm0
+%endmacro
+
+; ----------------------------------------------------------------------------
+; void dequant_row_q6k(const void *row_ptr, float *out, uint64 K)
+; rdi = packed row (K/256 blocks of 210B), rsi = out, rdx = K (mult of 256)
+; ----------------------------------------------------------------------------
+dequant_row_q6k:
+    push    rbx
+    push    rbp
+    push    r12
+    push    r13
+    push    r14
+    push    r15
+    mov     rbp, rdi                    ; row base (edi clobbered by Q6K_ELEM!)
+    mov     r13, rdx
+    shr     r13, 8                      ; nb
+    mov     r12, rsi                    ; out blk base
+    xor     r14d, r14d                  ; i = 0
+.dk_blk:
+    cmp     r14, r13
+    jae     .dk_done
+    mov     r15, r14
+    imul    r15, 210
+    add     r15, rbp                    ; blk
+    movzx   eax, word [r15 + 208]
+    vmovd   xmm14, eax
+    vcvtph2ps xmm14, xmm14              ; d
+    xor     ecx, ecx                    ; h = 0
+.dk_half:
+    cmp     ecx, 2
+    jae     .dk_next_blk
+    mov     edx, ecx
+    shl     edx, 6
+    lea     rbx, [r15 + rdx]            ; ql half
+    mov     edx, ecx
+    shl     edx, 5
+    lea     r9, [r15 + rdx + 128]       ; qh half
+    mov     edx, ecx
+    shl     edx, 3
+    lea     r11, [r15 + rdx + 192]      ; scales half
+    mov     r8d, ecx
+    shl     r8d, 9
+    add     r8, r12                     ; out half base
+    xor     edx, edx                    ; l = 0
+.dk_l:
+    cmp     edx, 32
+    jae     .dk_next_half
+    mov     eax, edx
+    shr     eax, 4                      ; is
+    movzx   r10d, byte [r9 + rdx]       ; qh[l]
+    Q6K_ELEM [rbx + rdx], 0, 0, rdx*4
+    Q6K_ELEM [rbx + rdx + 32], 2, 2, rdx*4 + 128
+    Q6K_ELEM [rbx + rdx], 4, 4, rdx*4 + 256
+    Q6K_ELEM [rbx + rdx + 32], 6, 6, rdx*4 + 384
+    inc     edx
+    jmp     .dk_l
+.dk_next_half:
+    inc     ecx
+    jmp     .dk_half
+.dk_next_blk:
+    add     r12, 1024
+    inc     r14
+    jmp     .dk_blk
+.dk_done:
+    pop     r15
+    pop     r14
+    pop     r13
+    pop     r12
+    pop     rbp
+    pop     rbx
+    ret
+
+; ----------------------------------------------------------------------------
+; void matmul_q6k_range(const void *W, const float *x, float *out,
+;                       uint64 K, uint64 r0, uint64 r1)
+; FP32 activations; K multiple of 256; row = (K/256)*210 packed bytes.
+; Scalar unpack + scalar FMA (correctness first; embed/lm-head dominated).
+; Regs: r15=blk, rbx=ql half, r9=qh half, r11=scales half, r12=x base,
+;       r13=nb, r14=rows_left; xmm14=acc, xmm15=d.
+; NOTE: vfmadd231ss with mem operand needs the x value in a register:
+; vfmadd231ss dst, src1, src2, mem is a 4-operand AVX-512 form -- NOT
+; available in AVX2. Use explicit loads below: xmm0=q-32, xmm1=d*sc,
+; xmm2=x[..]; acc += xmm0*xmm1*xmm2 via two FMAs? (q-32)*x first:
+; acc = fma((q-32), x, acc) scaled -- do: t = (q-32)*x; acc += t*(d*sc).
+; ----------------------------------------------------------------------------
+matmul_q6k_range:
+    push    rbx
+    push    rbp
+    push    r12
+    push    r13
+    push    r14
+    push    r15
+    mov     r13, rcx
+    shr     r13, 8                      ; nb = K/256
+    mov     r14, r9
+    sub     r14, r8                     ; rows_left
+    jle     .mk6_done
+    mov     r12, rsi                    ; x base
+    mov     rax, r8
+    imul    rax, r13
+    imul    rax, 210
+    add     rax, rdi                    ; w_cur
+    lea     rbp, [rdx + r8*4]           ; out_cur (survives loop)
+.mk6_row:
+    vxorps  xmm14, xmm14, xmm14         ; acc
+    mov     r15, rax                    ; blk
+    xor     r8d, r8d                    ; blk idx = 0
+.mk6_blk:
+    cmp     r8, r13
+    jae     .mk6_store
+    movzx   eax, word [r15 + 208]
+    vmovd   xmm15, eax
+    vcvtph2ps xmm15, xmm15              ; d
+    xor     ecx, ecx                    ; h = 0
+.mk6_half:
+    cmp     ecx, 2
+    jae     .mk6_next_blk
+    mov     edx, ecx
+    shl     edx, 6
+    lea     rbx, [r15 + rdx]            ; ql half
+    mov     edx, ecx
+    shl     edx, 5
+    lea     r9, [r15 + rdx + 128]       ; qh half
+    mov     edx, ecx
+    shl     edx, 3
+    lea     r11, [r15 + rdx + 192]      ; scales half
+    xor     edx, edx                    ; l = 0
+.mk6_l:
+    cmp     edx, 32
+    jae     .mk6_next_half
+    mov     eax, edx
+    shr     eax, 4                      ; is (eax; clobbered below, recomputed)
+    movzx   esi, byte [r9 + rdx]        ; qh[l] (preserved in esi)
+    ; x half base for (blk,h): r10 = r12 + blk*1024 + h*512.
+    ; NOTE: r10d (low half) is the scale scratch ONLY within each q-step
+    ; AFTER the x load address has been materialized into xmm0 via vmulss
+    ; mem operand -- so compute address into r10 first, convert q (edi),
+    ; then scale into r10d would destroy the pointer. Therefore: load
+    ; x value FIRST into xmm2, then use r10d freely for scale.
+    mov     r10, r8
+    shl     r10, 10
+    mov     eax, ecx
+    shl     eax, 9
+    add     r10, rax
+    lea     r10, [r12 + r10]            ; x half base
+    ; Preload the 4 x values (r10d will be clobbered as scale scratch below).
+    vmovss  xmm2, [r10 + rdx*4]
+    vmovss  xmm3, [r10 + rdx*4 + 128]
+    vmovss  xmm4, [r10 + rdx*4 + 256]
+    vmovss  xmm5, [r10 + rdx*4 + 384]
+    ; --- q1 (x + l*4, scale is+0) ---
+    movzx   edi, byte [rbx + rdx]
+    and     edi, 15
+    mov     r10d, esi
+    and     r10d, 3
+    shl     r10d, 4
+    or      edi, r10d
+    sub     edi, 32
+    mov     eax, edx
+    shr     eax, 4
+    movsx   r10d, byte [r11 + rax]
+    vcvtsi2ss xmm0, xmm0, edi
+    vcvtsi2ss xmm1, xmm1, r10d
+    vmulss  xmm1, xmm1, xmm15
+    vmulss  xmm0, xmm0, xmm2
+    vfmadd231ss xmm14, xmm0, xmm1
+    ; --- q2 (x + 128 + l*4, scale is+2) ---
+    movzx   edi, byte [rbx + rdx + 32]
+    and     edi, 15
+    mov     r10d, esi
+    shr     r10d, 2
+    and     r10d, 3
+    shl     r10d, 4
+    or      edi, r10d
+    sub     edi, 32
+    mov     eax, edx
+    shr     eax, 4
+    movsx   r10d, byte [r11 + rax + 2]
+    vcvtsi2ss xmm0, xmm0, edi
+    vcvtsi2ss xmm1, xmm1, r10d
+    vmulss  xmm1, xmm1, xmm15
+    vmulss  xmm0, xmm0, xmm3
+    vfmadd231ss xmm14, xmm0, xmm1
+    ; --- q3 (x + 256 + l*4, scale is+4) ---
+    movzx   edi, byte [rbx + rdx]
+    shr     edi, 4
+    mov     r10d, esi
+    shr     r10d, 4
+    and     r10d, 3
+    shl     r10d, 4
+    or      edi, r10d
+    sub     edi, 32
+    mov     eax, edx
+    shr     eax, 4
+    movsx   r10d, byte [r11 + rax + 4]
+    vcvtsi2ss xmm0, xmm0, edi
+    vcvtsi2ss xmm1, xmm1, r10d
+    vmulss  xmm1, xmm1, xmm15
+    vmulss  xmm0, xmm0, xmm4
+    vfmadd231ss xmm14, xmm0, xmm1
+    ; --- q4 (x + 384 + l*4, scale is+6) ---
+    movzx   edi, byte [rbx + rdx + 32]
+    shr     edi, 4
+    mov     r10d, esi
+    shr     r10d, 6
+    and     r10d, 3
+    shl     r10d, 4
+    or      edi, r10d
+    sub     edi, 32
+    mov     eax, edx
+    shr     eax, 4
+    movsx   r10d, byte [r11 + rax + 6]
+    vcvtsi2ss xmm0, xmm0, edi
+    vcvtsi2ss xmm1, xmm1, r10d
+    vmulss  xmm1, xmm1, xmm15
+    vmulss  xmm0, xmm0, xmm5
+    vfmadd231ss xmm14, xmm0, xmm1
+    inc     edx
+    jmp     .mk6_l
+.mk6_next_half:
+    inc     ecx
+    jmp .mk6_half
+.mk6_next_blk:
+    add     r15, 210
+    inc     r8
+    jmp .mk6_blk
+.mk6_store:
+    vmovss  [rbp], xmm14
+    add     rbp, 4
+    mov     r11, r13
+    imul    r11, 210
+    add     rax, r11
+    dec     r14
+    jnz     .mk6_row
+.mk6_done:
+    pop     r15
+    pop     r14
+    pop     r13
+    pop     r12
+    pop     rbp
+    pop     rbx
+    ret

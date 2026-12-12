@@ -37,10 +37,13 @@ extern vec_add_avx2
 
 extern matmul_set_fp16
 extern dequant_row_q8_0
+extern dequant_row_q4k
+extern dequant_row_q6k
 extern dot_f32_avx2
 extern saxpy_f32_avx2
 
 extern tp_matmul_q8_0
+extern tp_matmul_kquant
 %if FAST_Q8
 extern tp_gqa_attn
 %endif
@@ -116,15 +119,29 @@ model_init:
     cmp     r14, 128
     jb      .err_bad_hdr
 
-    ; Verify header magic and version (v1 fp32 scales or v2 fp16 scales)
+    ; Verify header magic and version (v1 fp32 scales, v2 fp16 scales,
+    ; v3 verbatim GGUF Q4_K/Q6_K packed blocks + kind table)
     cmp     dword [r15 + HDR_MAGIC], ASMBIN_MAGIC
     jne     .err_bad_hdr
     mov     eax, [r15 + HDR_VERSION]
     cmp     eax, ASMBIN_VERSION
     je      .ver_ok
     cmp     eax, ASMBIN_VERSION_V2
+    je      .ver_ok
+    cmp     eax, ASMBIN_VERSION_V3
     jne     .err_bad_hdr
+    ; --- v3 gate: KQUANT flag required; kind=1; fp16 scales for any Q8_0
+    ; tensors (exporter never emits Q8_0 in v3, but stay defensive).
+    test    dword [r15 + HDR_FLAGS], HDR_FLAG_KQUANT
+    jz      .err_bad_hdr
+    mov     dword [rbx + CTX_WEIGHT_KIND], 1
+    mov     dword [rbx + CTX_FP16_SCALES], 1
+    mov     dword [rbx + CTX_SCALE_SHIFT], 4
+    mov     edi, 1
+    call    matmul_set_fp16
+    jmp     .ver_done
 .ver_ok:
+    mov     dword [rbx + CTX_WEIGHT_KIND], 0
     xor     ecx, ecx
     test    dword [r15 + HDR_FLAGS], HDR_FLAG_FP16_SCALES
     setnz   cl
@@ -138,6 +155,7 @@ model_init:
     mov     [rbx + CTX_SCALE_SHIFT], edx
     mov     edi, ecx
     call    matmul_set_fp16
+.ver_done:
 
     mov     [rbx + CTX_MMAP_BASE], r15
     mov     [rbx + CTX_MMAP_SIZE], r14
@@ -249,6 +267,75 @@ model_init:
     mov     eax, [r15 + HDR_ROPE_THETA]
     mov     [rbx + CTX_ROPE_THETA], eax
 
+    ; --- v3 extra gates + kind-table resolution ------------------------------
+    ; Packed kernels require dim/hidden/q_dim multiples of 256; every matrix
+    ; tag must be homogeneous (one tag for all layers, else fixed-stride
+    ; walking breaks) and in {2,3} (Q8_0 rejected: v3 is packed-only);
+    ; embed tag in {2,3}; kind table must lie inside the file.
+    ; r15 = mmap base, r14 = validated file size at this point.
+    cmp     dword [rbx + CTX_WEIGHT_KIND], 0
+    je      .v3_done
+    mov     rax, [rbx + CTX_DIM]
+    test    al, 255
+    jnz     .err_bad_hdr
+    mov     rax, [rbx + CTX_HIDDEN_DIM]
+    test    al, 255
+    jnz     .err_bad_hdr
+    mov     rax, [rbx + CTX_Q_DIM]
+    test    al, 255
+    jnz     .err_bad_hdr
+    mov     rax, [r15 + HDR_OFF_LM_HEAD]      ; kind table offset (v3)
+    cmp     rax, r14
+    jae     .err_bad_hdr
+    add     rax, r15
+    jc      .err_bad_hdr
+    mov     r11, [rbx + CTX_N_LAYERS]
+    add     r11, r11
+    add     r11, 1                            ; 1 + 2L bytes
+    call    span_in_file                    ; rax=ptr, r15=base, r14=size
+    jc      .err_bad_hdr
+    mov     [rbx + CTX_LAY_KINDS], rax
+    movzx   eax, byte [rax]
+    cmp     eax, 2
+    jb      .err_bad_hdr
+    cmp     eax, 3
+    ja      .err_bad_hdr
+    mov     [rbx + CTX_EMB_TAG], eax
+    ; Homogeneity: every layer word must equal layer 0's word; each of the
+    ; 7 tags in the word must be 2 or 3.
+    mov     rcx, [rbx + CTX_LAY_KINDS]
+    movzx   edx, word [rcx + 1]
+    xor     r8d, r8d
+.v3_hom_lp:
+    cmp     r8, [rbx + CTX_N_LAYERS]
+    jae     .v3_done
+    mov     eax, r8d
+    shl     rax, 1
+    movzx   eax, word [rcx + rax + 1]
+    cmp     eax, edx
+    jne     .err_bad_hdr
+    mov     r9d, eax
+    xor     r10d, r10d
+.v3_tag_lp:
+    cmp     r10d, 7
+    jae     .v3_tag_ok
+    mov     r11d, r9d
+    mov     ecx, r10d
+    shl     ecx, 1
+    shr     r11d, cl
+    mov     rcx, [rbx + CTX_LAY_KINDS]
+    and     r11d, 3
+    cmp     r11d, 2
+    jb      .err_bad_hdr
+    cmp     r11d, 3
+    ja      .err_bad_hdr
+    inc     r10d
+    jmp     .v3_tag_lp
+.v3_tag_ok:
+    inc     r8
+    jmp     .v3_hom_lp
+.v3_done:
+
     ; rax = absolute pointer, r11 = byte length, r15 = base, r14 = size.
     ; Carry set when the span is outside the mapping. Clobbers r10.
 
@@ -299,7 +386,12 @@ model_init:
     jc      .err_bad_hdr
     mov     [rbx + CTX_HT_PTR], rax
 
-    ; Row stride for the three K values quantize will see.
+    ; Row strides for the three K values. v3: EVERY matrix (embed included)
+    ; is packed with the SAME per-256-block byte size (144*tag2 | 210*tag3),
+    ; so all K-strides scale identically: stride(K) = K/256 * blk_bytes.
+    ; Homogeneous tags (validated above) make this exact.
+    cmp     dword [rbx + CTX_WEIGHT_KIND], 0
+    jne     .stride_v3
     mov     ecx, [rbx + CTX_SCALE_SHIFT]
     mov     r9, [rbx + CTX_DIM]
     mov     r10, r9
@@ -316,6 +408,31 @@ model_init:
     add     rax, r10                    ; hidden_stride in rax
 
     mov     r8, rax                     ; hidden_stride
+    jmp     .stride_done
+.stride_v3:
+    ; r12 = q_stride, r9 = dim_stride, r8 = hidden_stride (packed)
+    mov     rax, [rbx + CTX_LAY_KINDS]
+    movzx   ecx, word [rax + 1]         ; layer-0 tag word (homogeneous)
+    and     ecx, 3                      ; q_proj tag -> blk_bytes selector
+    cmp     ecx, 3
+    je      .stride_blk210
+    mov     ecx, 144
+    jmp     .stride_blk_ok
+.stride_blk210:
+    mov     ecx, 210
+.stride_blk_ok:
+    mov     r9, [rbx + CTX_DIM]
+    shr     r9, 8
+    imul    r9, rcx                     ; dim_stride
+    mov     rax, [rbx + CTX_Q_DIM]
+    shr     rax, 8
+    imul    rax, rcx
+    mov     r12, rax                    ; q_stride
+    mov     rax, [rbx + CTX_HIDDEN_DIM]
+    shr     rax, 8
+    imul    rax, rcx
+    mov     r8, rax                     ; hidden_stride
+.stride_done:
     mov     r11, [rbx + CTX_VOCAB_SIZE]
     mov     rax, r9
     mul     r11
@@ -648,7 +765,9 @@ transformer_forward:
     jz      .done
     mov     [rsp + 116], eax
 
-    ; 1. Embedding lookup: dequantize row token_id of embed_tokens into buf_x
+    ; 1. Embedding lookup: dequantize row token_id into buf_x (kind-aware)
+    cmp     dword [rbx + CTX_WEIGHT_KIND], 0
+    jne     .emb_v3
     mov     rax, [rbx + CTX_DIM]
     mov     ecx, [rbx + CTX_SCALE_SHIFT]
     mov     rdx, rax
@@ -659,6 +778,29 @@ transformer_forward:
     mov     rsi, [rbx + CTX_BUF_X]
     mov     rdx, rax                    ; dim
     call    dequant_row_q8_0
+    jmp     .emb_done
+.emb_v3:
+    ; stride = dim/256 * blk_bytes(embed tag); dequant by tag
+    mov     rax, [rbx + CTX_DIM]
+    shr     rax, 8
+    cmp     dword [rbx + CTX_EMB_TAG], 3
+    je      .emb_blk210
+    imul    rax, 144
+    jmp     .emb_stride_ok
+.emb_blk210:
+    imul    rax, 210
+.emb_stride_ok:
+    imul    rdi, rax
+    add     rdi, [rbx + CTX_EMB_PTR]
+    mov     rsi, [rbx + CTX_BUF_X]
+    mov     rdx, [rbx + CTX_DIM]
+    cmp     dword [rbx + CTX_EMB_TAG], 3
+    je      .emb_q6k
+    call    dequant_row_q4k
+    jmp     .emb_done
+.emb_q6k:
+    call    dequant_row_q6k
+.emb_done:
 
     ; 2. Compute RoPE cos/sin tables ONCE for this position (reused by all 28 layers!)
     mov     rdi, [rbx + CTX_BUF_COS]
@@ -696,12 +838,31 @@ transformer_forward:
     shl     rcx, 2
     add     rax, rcx
 
-    ; Helper: row_stride(K) = K + (K >> scale_shift) [3 for v1 fp32, 4 for v2 fp16]
+    ; Helper: row_stride(K). v1/v2 Q8_0: K + (K>>scale_shift). v3 packed:
+    ; K/256 * blk_bytes (homogeneous: blk_bytes from layer-0 q_proj tag).
+    cmp     dword [rbx + CTX_WEIGHT_KIND], 0
+    jne     .dim_stride_v3
     mov     ecx, [rbx + CTX_SCALE_SHIFT]
     mov     r12, [rbx + CTX_DIM]
     mov     r13, r12
     shr     r13, cl
     add     r12, r13                    ; r12 = dim_stride (1152 v1 / 1088 v2)
+    jmp     .dim_stride_done
+.dim_stride_v3:
+    mov     rcx, [rbx + CTX_LAY_KINDS]
+    movzx   ecx, word [rcx + 1]
+    and     ecx, 3
+    cmp     ecx, 3
+    je      .blk210_a
+    mov     ecx, 144
+    jmp     .blk_a_ok
+.blk210_a:
+    mov     ecx, 210
+.blk_a_ok:
+    mov     r12, [rbx + CTX_DIM]
+    shr     r12, 8
+    imul    r12, rcx                    ; dim_stride (packed)
+.dim_stride_done:
 
     ALIGN64 rax
     mov     [rsp + 56], rax             ; q_proj [q_dim, dim]
@@ -721,11 +882,29 @@ transformer_forward:
 
     ALIGN64 rax
     mov     [rsp + 80], rax             ; o_proj [dim, q_dim]
+    cmp     dword [rbx + CTX_WEIGHT_KIND], 0
+    jne     .q_stride_v3
     mov     ecx, [rbx + CTX_SCALE_SHIFT]
     mov     r13, [rbx + CTX_Q_DIM]
     mov     rdx, r13
     shr     rdx, cl
     add     r13, rdx                    ; q_dim_stride (2304 v1 / 2176 v2)
+    jmp     .q_stride_done
+.q_stride_v3:
+    mov     rcx, [rbx + CTX_LAY_KINDS]
+    movzx   ecx, word [rcx + 1]
+    and     ecx, 3
+    cmp     ecx, 3
+    je      .blk210_b
+    mov     ecx, 144
+    jmp     .blk_b_ok
+.blk210_b:
+    mov     ecx, 210
+.blk_b_ok:
+    mov     r13, [rbx + CTX_Q_DIM]
+    shr     r13, 8
+    imul    r13, rcx                    ; q_dim_stride (packed)
+.q_stride_done:
     imul    r13, [rbx + CTX_DIM]
     add     rax, r13
 
@@ -758,7 +937,23 @@ transformer_forward:
     add     rcx, [rbx + CTX_KV_DIM]
     add     rcx, [rbx + CTX_KV_DIM]     ; M = q_dim + 2*kv_dim (4096)
     mov     r8,  [rbx + CTX_DIM]        ; K = dim (1024)
+    cmp     dword [rbx + CTX_WEIGHT_KIND], 0
+    je      .qkv_q8
+    ; v3: homogeneous tags -> q_proj tag selects the kernel. v/k share the
+    ; same packed layout (validated homogeneous) so one fused call is exact
+    ; ONLY when q==k==v tags; exporter guarantees this for Q4_K_M (all Q4_K
+    ; or all-Q6_K groups -- see export_gguf.py homogeneity check).
+    mov     r10, [rbx + CTX_LAY_KINDS]
+    mov     r9, [rsp + 16]
+    shl     r9, 1
+    movzx   r9d, word [r10 + r9 + 1]
+    and     r9d, 3
+    add     r9, 1                       ; tag 2->kind 1 (Q4_K), 3->kind 2 (Q6_K)
+    call    tp_matmul_kquant
+    jmp     .qkv_done
+.qkv_q8:
     call    tp_matmul_q8_0
+.qkv_done:
 
     ; --- 3c. Qwen3 QK-Norm (RMSNorm per head over head_dim, in-place) ---
     mov     r12, [rbx + CTX_BUF_Q]
@@ -1000,7 +1195,20 @@ transformer_forward:
     mov     rdx, [rbx + CTX_BUF_XB]
     mov     rcx, [rbx + CTX_DIM]
     mov     r8,  [rbx + CTX_Q_DIM]
+    cmp     dword [rbx + CTX_WEIGHT_KIND], 0
+    je      .o_q8
+    mov     r10, [rbx + CTX_LAY_KINDS]
+    mov     r9, [rsp + 16]
+    shl     r9, 1
+    movzx   r9d, word [r10 + r9 + 1]
+    shr     r9d, 6
+    and     r9d, 3
+    add     r9, 1
+    call    tp_matmul_kquant
+    jmp     .o_done
+.o_q8:
     call    tp_matmul_q8_0
+.o_done:
 
     mov     rdi, [rbx + CTX_BUF_X]
     mov     rsi, [rbx + CTX_BUF_XB]
@@ -1022,7 +1230,20 @@ transformer_forward:
     mov     rcx, [rbx + CTX_HIDDEN_DIM]
     add     rcx, rcx                    ; M = 2 * hidden_dim (6144)
     mov     r8,  [rbx + CTX_DIM]        ; K = dim (1024)
+    cmp     dword [rbx + CTX_WEIGHT_KIND], 0
+    je      .gu_q8
+    mov     r10, [rbx + CTX_LAY_KINDS]
+    mov     r9, [rsp + 16]
+    shl     r9, 1
+    movzx   r9d, word [r10 + r9 + 1]
+    shr     r9d, 8
+    and     r9d, 3
+    add     r9, 1
+    call    tp_matmul_kquant
+    jmp     .gu_done
+.gu_q8:
     call    tp_matmul_q8_0
+.gu_done:
 
     ; SwiGLU: buf_gate = silu(buf_gate) * buf_up
     mov     rdi, [rbx + CTX_BUF_GATE]
@@ -1036,7 +1257,20 @@ transformer_forward:
     mov     rdx, [rbx + CTX_BUF_XB]
     mov     rcx, [rbx + CTX_DIM]
     mov     r8,  [rbx + CTX_HIDDEN_DIM]
+    cmp     dword [rbx + CTX_WEIGHT_KIND], 0
+    je      .down_q8
+    mov     r10, [rbx + CTX_LAY_KINDS]
+    mov     r9, [rsp + 16]
+    shl     r9, 1
+    movzx   r9d, word [r10 + r9 + 1]
+    shr     r9d, 12
+    and     r9d, 3
+    add     r9, 1
+    call    tp_matmul_kquant
+    jmp     .down_done
+.down_q8:
     call    tp_matmul_q8_0
+.down_done:
 
     mov     rdi, [rbx + CTX_BUF_X]
     mov     rsi, [rbx + CTX_BUF_XB]
@@ -1063,7 +1297,15 @@ transformer_forward:
     mov     rdx, [rbx + CTX_BUF_LOGITS]
     mov     rcx, [rbx + CTX_VOCAB_SIZE]
     mov     r8,  [rbx + CTX_DIM]
+    cmp     dword [rbx + CTX_WEIGHT_KIND], 0
+    je      .lm_q8
+    mov     r9d, [rbx + CTX_EMB_TAG]
+    add     r9, -1                      ; tag 2->kind 1, tag 3->kind 2
+    call    tp_matmul_kquant
+    jmp     .lm_done
+.lm_q8:
     call    tp_matmul_q8_0
+.lm_done:
 
 .done:
     add     rsp, 136

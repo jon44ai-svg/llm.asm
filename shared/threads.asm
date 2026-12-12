@@ -26,6 +26,8 @@ default rel
 
 extern sys_mmap_anon
 extern matmul_q8_0_range
+extern matmul_q4k_range
+extern matmul_q6k_range
 %if FAST_Q8
 extern quantize_x_q8_0
 extern gqa_attn_range
@@ -36,6 +38,7 @@ section .text
 global tp_init
 global tp_shutdown
 global tp_matmul_q8_0
+global tp_matmul_kquant
 %if FAST_Q8
 global tp_gqa_attn
 %endif
@@ -216,7 +219,17 @@ tp_init:
 %endif
     mov     r8,  r14                    ; r0
     mov     r9,  r15                    ; r1
+    cmp     dword [rel tp_kind], 1
+    je      .run_q4k_w
+    cmp     dword [rel tp_kind], 2
+    je      .run_q6k_w
     call    matmul_q8_0_range
+    jmp     .job_done
+.run_q4k_w:
+    call    matmul_q4k_range
+    jmp     .job_done
+.run_q6k_w:
+    call    matmul_q6k_range
     jmp     .job_done
 %if FAST_Q8
 .run_attn:
@@ -293,6 +306,7 @@ tp_matmul_q8_0:
     mov     [rel tp_out], rdx
     mov     [rel tp_M], rcx
     mov     [rel tp_K], r8
+    mov     dword [rel tp_kind], 0        ; Q8_0 job
 
     ; Release barrier: atomically increment generation and capture new gen in r12d
     mov     r12d, 1
@@ -335,7 +349,17 @@ tp_matmul_q8_0:
 %endif
     xor     r8d, r8d                    ; r0 = 0
     mov     r9,  rax                    ; r1
+    cmp     dword [rel tp_kind], 1
+    je      .main_q4k
+    cmp     dword [rel tp_kind], 2
+    je      .main_q6k
     call    matmul_q8_0_range
+    jmp     .wait_workers
+.main_q4k:
+    call    matmul_q4k_range
+    jmp     .wait_workers
+.main_q6k:
+    call    matmul_q6k_range
     jmp     .wait_workers
 %if FAST_Q8
 .main_attn:
@@ -396,6 +420,7 @@ tp_gqa_attn:
     mov     [rel tp_out], rdx
     mov     [rel tp_M], rcx
     mov     qword [rel tp_K], 0         ; K == 0 -> gqa_attn_range job
+    mov     dword [rel tp_kind], 0
 
     mov     r12d, 1
     lock xadd dword [rel tp_gen], r12d
@@ -419,6 +444,108 @@ tp_gqa_attn:
     jmp     gqa_attn_range
 %endif
 
+; ----------------------------------------------------------------------------
+; void tp_matmul_kquant(const void *W, const float *x, float *out,
+;                       uint64 M, uint64 K, uint64 kind)
+; kind: 1 = Q4_K packed (144B/256), 2 = Q6_K packed (210B/256). FP32 acts.
+; rdi = W, rsi = x, rdx = out, rcx = M, r8 = K, r9 = kind
+; ----------------------------------------------------------------------------
+tp_matmul_kquant:
+    mov     rax, [rel tp_n_threads]
+    cmp     rax, 1
+    jle     .kq_single
+
+    push    rbx
+    push    r12
+    sub     rsp, 8                      ; 16B aligned
+    mov     rbx, rax                    ; n_threads
+
+    mov     [rel tp_W], rdi
+    mov     [rel tp_x], rsi
+    mov     [rel tp_out], rdx
+    mov     [rel tp_M], rcx
+    mov     [rel tp_K], r8
+    mov     [rel tp_kind], r9d
+
+    mov     r12d, 1
+    lock xadd dword [rel tp_gen], r12d
+    inc     r12d                        ; r12d = new_gen
+
+    cmp     dword [rel tp_waiters], 0
+    je      .kq_main_slice
+    lea     rdi, [rel tp_gen]
+    mov     esi, FUTEX_WAKE_PRIVATE
+    mov     edx, FUTEX_WAKE_ALL
+    xor     r10d, r10d
+    xor     r8d, r8d
+    xor     r9d, r9d
+    mov     eax, SYS_futex
+    syscall
+
+.kq_main_slice:
+    mov     rax, [rel tp_M]
+%if FAST_Q8
+    lea     rax, [rax + rbx - 1]
+    xor     edx, edx
+    div     rbx                         ; r1 for tid = 0: ceil(M / N)
+%else
+    shr     rax, 2
+    xor     edx, edx
+    div     rbx
+    shl     rax, 2
+%endif
+    test    rax, rax
+    jz      .kq_wait
+
+    mov     rdi, [rel tp_W]
+    mov     rsi, [rel tp_x]
+    mov     rdx, [rel tp_out]
+    mov     rcx, [rel tp_K]
+    xor     r8d, r8d                    ; r0 = 0
+    mov     r9,  rax                    ; r1
+    cmp     dword [rel tp_kind], 1
+    je      .kq_m4
+    call    matmul_q6k_range
+    jmp     .kq_wait
+.kq_m4:
+    call    matmul_q4k_range
+
+.kq_wait:
+    lea     rdi, [rel tp_done_arr]
+    mov     rcx, 1
+.kq_wtid:
+    cmp     rcx, rbx
+    jae     .kq_alldone
+    mov     rdx, rcx
+    shl     rdx, 6
+.kq_spin:
+    cmp     dword [rdi + rdx], r12d
+    je      .kq_next
+    pause
+    jmp     .kq_spin
+.kq_next:
+    inc     rcx
+    jmp     .kq_wtid
+.kq_alldone:
+    lfence
+    add     rsp, 8
+    pop     r12
+    pop     rbx
+    ret
+
+.kq_single:
+    cmp     r9, 1
+    je      .kq_s4
+    mov     r9, rcx                     ; r1 = M
+    mov     rcx, r8                     ; K
+    xor     r8d, r8d                    ; r0 = 0
+    jmp     matmul_q6k_range
+.kq_s4:
+    mov     r9, rcx                     ; r1 = M
+    mov     rcx, r8                     ; K
+    xor     r8d, r8d                    ; r0 = 0
+    jmp     matmul_q4k_range
+
 section .bss
 alignb 64
 tp_gen:       resd 1
@@ -429,6 +556,7 @@ tp_x:         resq 1
 tp_out:       resq 1
 tp_M:         resq 1
 tp_K:         resq 1
+tp_kind:      resd 1                ; 0=Q8_0 job, 1=Q4_K packed, 2=Q6_K packed
 
 alignb 64
 tp_waiters:   resd 1
