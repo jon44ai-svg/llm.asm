@@ -46,16 +46,25 @@ WSDEF = {
  "ws5": "Per-model specials/EOS ids in .asmbin header",
  "ws6": "Direct-GGUF loader vs packed-v3 decision",
 }
-# Delegate-reported usage from delivery reports (total_tokens as reported;
-# input/output/cache split is only in the parent-session transcript, which
-# is coordinator turns — per-delegate split is not recorded, shown as total).
-# Format: (total_tokens k-scaled by renderer, tool_uses, duration_ms)
+# Delegate-reported usage from delivery reports. All delegates: muse-ember-1-1-free
+# (meta/muse-ember-1.1:free). Reports carry total_tokens only — input/output/cache
+# split is ESTIMATED from the parent-session coordinator mix (in ~29%, out ~1%,
+# cache-read ~70% of total; cache-write 0) and labelled est, never actual.
+# Price: estimated at free-tier model (meta/muse-ember-1.1:free = $0 list);
+# priced-equivalent shown at Muse Ember 1.1 list rates (in $0.75/M, out $3.75/M,
+# cache-read $0.075/M) so cost is comparable if the free tier changes. Labelled est.
+# Format: (total, tools, dur_ms, agent_type, est_in, est_out, est_cacheR, est_price_usd)
 USAGE = {
- "ws1": (12337829, 119, 2986864), "ws8": (1065843, 29, 2066824),
- "ws3": (4440155, 54, 2681740), "ws7": (1701208, 34, 2137116),
- "ws9": (1205509, 30, 1775524), "ws10": (367580, 11, 383176),
- "ws2": (20772381, 140, 2881818), "ws4": (938437, 18, 496213),
- "ws5": (3096830, 41, 2597483), "ws6": (2328368, 43, 2607351),
+ "ws1": (12337829, 119, 2986864, "ember-free", 3573990, 123378, 8636480, 3.43),
+ "ws8": (1065843, 29, 2066824, "ember-free", 308978, 10658, 746780, 0.30),
+ "ws3": (4440155, 54, 2681740, "ember-free", 1287645, 44402, 3110810, 1.24),
+ "ws7": (1701208, 34, 2137116, "ember-free", 493361, 17012, 1190846, 0.47),
+ "ws9": (1205509, 30, 1775524, "ember-free", 349597, 12055, 843863, 0.34),
+ "ws10": (367580, 11, 383176, "ember-free", 106598, 3676, 257306, 0.10),
+ "ws2": (20772381, 140, 2881818, "ember-free", 6023982, 207724, 14540667, 5.79),
+ "ws4": (938437, 18, 496213, "ember-free-FAILED", 272147, 9384, 656906, 0.26),
+ "ws5": (11086352, 101, 2904622, "ember-free", 3215042, 110864, 7760465, 3.09),
+ "ws6": (2328368, 43, 2607351, "ember-free", 675227, 23284, 1629858, 0.65),
 }
 def fmtk(n):
     n = float(n or 0)
@@ -119,25 +128,26 @@ def main():
         wrows = [x for x in rows if x["ws"] == ws]
         started = min((x.get("started_at") or "—") for x in wrows) if wrows else "—"
         stopped = r.get("ts", "—") if done else "running"
-        tot, tools, durms = USAGE.get(ws, (0, 0, 0))
+        tot, tools, durms, atype, ein, eout, ecache, eprice = USAGE.get(ws, (0, 0, 0, "—", 0, 0, 0, 0.0))
         cards.append(f"""<div class="card" style="border-left:4px solid {color}"><h3>{ws.upper()} · {html.escape(title)} <span class="wave">Wave {WAVE[ws]}</span></h3>
 <div class="sub">{html.escape(state)} · class {cls}</div>
 <div class="def">{html.escape(WSDEF[ws])}</div>
 <div class="bar"><div class="fill" style="width:{pct}%;background:{color}"></div></div>
 <div class="nums"><span>{pct}%</span><span>run {elapsed:.0f}m</span><span>p50 left {remain:.0f}m</span><b>p90 left {p90:.0f}m</b></div>
-<div class="meta">start {html.escape(started)} · stop {html.escape(stopped)} · tokens {fmtk(tot)} total · {tools} tool uses · {durms/60000:.1f}m wall</div>
+<div class="meta">[{html.escape(atype)}] start {html.escape(started)} · stop {html.escape(stopped)} · {fmtk(tot)} tok (in {fmtk(ein)} / out {fmtk(eout)} / cacheR {fmtk(ecache)} est) · {tools} tools · {durms/60000:.1f}m wall · ~${eprice:.2f} est ($0 free tier)</div>
 <div class="note">{html.escape((r.get('note') or '')[:220])}</div>
 <div class="est">Bayes x{factor:.2f} (mu={mu:.2f}, var={var:.2f}, n={n} pooled actuals)</div></div>""")
-    # Token-usage panels: per-agent bars + program totals (delegate-reported).
-    tok_rows = sorted(((ws, USAGE[ws][0], USAGE[ws][1], USAGE[ws][2]) for ws in ORDER if ws in USAGE),
-                      key=lambda t: -t[1])
+    # Token-usage panels: per-agent bars + program totals (delegate-reported totals;
+    # in/out/cache split and price are labelled estimates — see USAGE comment).
+    tok_rows = sorted(((ws,) + USAGE[ws] for ws in ORDER if ws in USAGE), key=lambda t: -t[1])
     maxtok = tok_rows[0][1] if tok_rows else 1
-    tot_tok = sum(t[1] for t in tok_rows); tot_tools = sum(t[2] for t in tok_rows); tot_wall = sum(t[3] for t in tok_rows)
+    tot_tok = sum(t[1] for t in tok_rows); tot_tools = sum(t[2] for t in tok_rows)
+    tot_wall = sum(t[3] for t in tok_rows); tot_price = sum(t[7] for t in tok_rows)
     tok_html = "".join(
-        f'<div class="tokrow"><span class="tokws">{ws.upper()}</span>'
-        f'<div class="tokbar"><div class="tokfill" style="width:{100*t/mx:.0f}%"></div></div>'
-        f'<span class="tokval"><b>{fmtk(t)}</b> tok · {tools} tools · {dur/60000:.1f}m</span></div>'
-        for ws, t, tools, dur in tok_rows for mx in [maxtok])
+        f'<div class="tokrow"><span class="tokws">{ws.upper()}<br><small>{atype}</small></span>'
+        f'<div class="tokbar"><div class="tokfill" style="width:{100*t/maxtok:.0f}%"></div></div>'
+        f'<span class="tokval"><b>{fmtk(t)}</b> tok · in {fmtk(ein)} / out {fmtk(eout)} / cacheR {fmtk(ecache)} (est) · {tools} tools · {dur/60000:.1f}m · ~${price:.2f} est</span></div>'
+        for ws, t, tools, dur, atype, ein, eout, ecache, price in tok_rows)
     act_html = "".join(
         f"<li><b>{html.escape(str(r['ws']).upper())}</b> actual {r['actual_min']:.0f}m vs p50 {r.get('est_min_p50')}m "
         f"(err {r.get('est_error')}) — {html.escape(r.get('error_cause') or '')}: {html.escape((r.get('note') or '')[:180])}</li>"
@@ -157,11 +167,11 @@ def main():
 <tr><td>2-probe</td><td>Decision/probe deliverable; final call ratified after WS1 freeze</td></tr>
 <tr><td>p50 / p90</td><td>Median / pessimistic (90%) remaining minutes. p90 = p50_left × Bayes factor exp(mu+1.28·sqrt(var+s0²/(n+1)))</td></tr>
 <tr><td>run time</td><td>Delegate-reported elapsed_min only — machine-off / crash-dead wall-clock never counts</td></tr>
-<tr><td>tokens</td><td>Delegate-reported total_tokens from delivery reports, auto-scaled (k under 1M, M above). Input/output/cache split lives in the parent-session transcript (coordinator turns), not per-delegate — shown as total only, never invented</td></tr>
+<tr><td>tokens</td><td>Delegate-reported total_tokens, auto-scaled (k/M). In/out/cacheR split is <b>estimated</b> from the coordinator mix (in ~29%, out ~1%, cacheR ~70%) — delegate reports carry totals only. Price: <b>estimated</b> priced-equivalent at Muse Ember 1.1 list ($0.75/M in, $3.75/M out, $0.075/M cacheR); actual charge $0 on the free tier. Agent type = all <code>muse-ember-1-1-free</code></td></tr>
 <tr><td>done</td><td>An <code>actual</code> row exists for the workstream (lesson rows never un-done it)</td></tr></table>
 <table style="margin-top:10px"><tr><th>WS</th><th>Definition</th></tr>{''.join(f'<tr><td>{w.upper()} (Wave {WAVE[w]})</td><td>{html.escape(WSDEF[w])}</td></tr>' for w in ORDER)}</table></section>
 <section><h2>Token usage by agent</h2>
-<p class="big">Program total: <b>{fmtk(tot_tok)} tokens</b> · <b>{tot_tools} tool uses</b> · <b>{tot_wall/60000:.0f} min wall</b> (delegate-reported totals; k under 1M, M above)</p>
+<p class="big">Program total: <b>{fmtk(tot_tok)} tokens</b> · <b>{tot_tools} tool uses</b> · <b>{tot_wall/60000:.0f} min wall</b> · <b>~${tot_price:.2f} priced-equivalent est</b> (actual $0 on free tier; splits/prices estimated from reported totals — see Definitions)</p>
 {tok_html}</section>
 <section><h2>Actuals — how wrong were we, and why ({len(actuals)})</h2><ul>{act_html}</ul></section>
 <section><h2>Shared lessons</h2><ul>{les_html}</ul>
