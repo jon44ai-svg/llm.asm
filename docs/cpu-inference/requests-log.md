@@ -201,3 +201,16 @@ never duplicate-rewrite the kernel that is already there. Qwen2.5-0.5B is
 demoted to a failure-case control for WS4 (see plan for the reasoning:
 SmolLM2 `--raw` isolates the layout branch; Qwen2.5 adds no information on
 success, only bisects on failure).
+
+### 2026-12-12 — WS10 documentation consolidation (Wave 1)
+
+WS10 docs pass (worktree `ws10-docs`, append-only here): `docs/cpu-inference/README.md`
+index rows verified present for `llmasm-extension-plan.md`,
+`handoff-2026-12-12.md`, and `requests-log.md` (`benchmarking-guide.md` row
+pre-existed); `llmasm-extension-plan.md` execution-context note added.
+Vocabulary verified: `q1/q2/q3/q4` denote **bit-widths, not Qwen generations**
+(user correction recorded below at 2026-12-11), now stated explicitly at first
+use in `choosing-cpu-models.md` §1. Handoff headline facts folded into
+`README.md` Headline conclusions where absent. The 2026-12-12 program entry
+above (~10 worktree subagents) already records the user instruction and is
+**not duplicated** — this entry is the WS10-specific docs outcome only.

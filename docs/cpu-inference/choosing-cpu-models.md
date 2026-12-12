@@ -34,6 +34,7 @@ Three consequences decide almost every choice below:
 1. **Quantisation is a direct speed multiplier on CPU.** Decode speed scales
    roughly with bytes/weight, so Q4 is near-2× Q8 in theory and ~1.75× in practice
    here (measured: 44.8 vs 25.6 tok/s for the same model at Q4_K_M vs Q8_0).
+   (Notation: q1/q2/q3/q4 — e.g. Q4_K_M, Q2_K_S — denote bit-widths, not Qwen generations.)
 2. **Parameter count is a direct speed divisor.** Going 0.6B → 1.7B triples the
    bytes, so expect ~3× slower decode at the same quant.
 3. **Compute only matters when many tokens are processed at once** — i.e. prompt
