@@ -252,3 +252,37 @@ new `scripts/test_lora_export.py` and `MUSE_REPORT.md`. Muse is forbidden from t
 `docs/cpu-inference/**` and other coordinator-owned files. Coordinator side dispatched 11
 subagents in isolated worktrees for engine/progress/docs workstreams (WS20, WS22, WS24, WS25,
 WS26, WS27, WS28, WS29, WS30, WS31, WS32) — no shared component with Muse.
+
+### 2026-12-18 — Parallel Wave 4 dispatch (12 worktrees, one per workstream)
+
+User: "continue working on all features at once with subagents" and "use at least
+10 subagents"; Muse assignment already committed (`assignment.md`).
+
+Coordinator action: created/refreshed 12 isolated worktrees from `main`
+(`398ec5d`) under `~/.commandcode/worktrees/llm.asm/` and dispatched one
+subagent per workstream, each pinned to its absolute worktree and forbidden to
+write the main tree or another worktree. No timed benchmark is running during
+the dispatch; the host is shared by all agents, so all timings remain deferred
+to a serial idle-gated pass after integration.
+
+Workstreams dispatched: WS20 `ws20-lfm2` (LFM2 conv/attention + exporter),
+WS22 `ws22-gemma3` (Gemma3 SWA/norms/GeGLU + Q8_0 export), WS24
+`ws24-minicpm5` (probe + untied lm_head format/loader/exporter), WS25
+`ws25-qwen35` (Qwen3.5 GGUF probe + design/first slice), WS26 `ws26-mixed`
+(mixed Q4_K/Q6_K v3 loader/exporter/v3 oracle), WS27 `ws27-smollm2-q4k`
+(general-K/native Q4_K_M for SmolLM2), WS28 `ws28-q4k` (Q4_K INT8 kernel +
+unit harness), WS29 `ws29-fastq8` (FAST_Q8 divergence bisect/fix), WS30
+`ws30-progress` (progress JSON audit/refresh + validator), WS31
+`ws31-ws2-kquant` (Q5_K/Q2_K/Q3_K end-to-end), WS32 `ws32-docs-audit`
+(docs/link/benchmark/support-claim audit), and Muse `muse-nonengine`
+(non-engine assignment: dashboard, benchmark suite/MCP, LoRA export).
+WS26/WS28 reused their existing worktrees after fast-forwarding to `main`;
+the other ten were created fresh.
+
+Merge/verification plan recorded in
+`docs/cpu-inference/data/integration-plan-2026-12-18.md`: merge order
+WS28 → WS26 → WS24 → WS27 → WS31 → WS29 → WS20 → WS22 → WS25 → Muse →
+WS30 → WS32, resolving the shared `constants.inc` / `transformer.asm` /
+`matmul.asm` / `threads.asm` / exporter / oracle conflicts manually, running
+`make check` + `test-math` + feature oracle gates per merge, then one serial
+idle-gated benchmark pass and a dashboard/docs refresh.
