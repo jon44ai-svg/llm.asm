@@ -237,3 +237,18 @@ Plan: `engine-extension-plan.md` (WS20-27): mixed-kind loader, LFM2 hybrid conv
 blocks, Gemma3 SWA/norms, MiniCPM5, Qwen3.5, plus Q4_K INT8 speed kernel and
 FAST_Q8 divergence bisect. Dispatched WS26 (mixed-kind design) + WS24
 (MiniCPM5 investigation) immediately; implementation follows their designs.
+
+### 2026-12-18 — Muse assignment + parallel engine work (≥10 subagents)
+
+User: "continue working on the rest of the tasks, but give me an assignment.md to give to
+muse which will not touch the same components" and "use at least 10 subagents".
+
+Outcome: `assignment.md` added at repo root, pinning Muse to worktree
+`~/.commandcode/worktrees/llm.asm/muse-nonengine` (branch `worktree-muse-nonengine`). Muse owns
+only non-engine components: `dashboard/**`, `scripts/bench_suite.py`,
+`mcp-servers/bench-analysis/**`, `scripts/export_weights.py`, `scripts/lora_merge_probe.py`,
+new `scripts/test_lora_export.py` and `MUSE_REPORT.md`. Muse is forbidden from touching
+`shared/**`, engine dirs, `Makefile`, `scripts/export_gguf.py`, `scripts/verify_ref.py`,
+`docs/cpu-inference/**` and other coordinator-owned files. Coordinator side dispatched 11
+subagents in isolated worktrees for engine/progress/docs workstreams (WS20, WS22, WS24, WS25,
+WS26, WS27, WS28, WS29, WS30, WS31, WS32) — no shared component with Muse.
