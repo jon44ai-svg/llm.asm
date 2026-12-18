@@ -1,0 +1,3285 @@
+{
+  "generatedAt": "2026-12-12T21:03:53.576Z",
+  "estimates": [
+    {
+      "ts": "2026-12-12T13:41:00Z",
+      "ws": "ws1",
+      "kind": "estimate",
+      "phase": "finish+verify+report",
+      "phase_class": "kernel",
+      "agent": "bg-7-c38ed503",
+      "started_at": "2026-12-12T13:41:00Z",
+      "elapsed_min": 0,
+      "est_min_p50": 55,
+      "est_min_p90": 100,
+      "done_frac": 0,
+      "blocker": null,
+      "note": "prior only: audit+exporter finish+oracle verify+serial tok/s; lost predecessor ran 6.4min with no report",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T13:41:00Z",
+      "ws": "ws8",
+      "kind": "estimate",
+      "phase": "fix+verify",
+      "phase_class": "bench",
+      "agent": "bg-8-631d93d1",
+      "started_at": "2026-12-12T13:41:00Z",
+      "elapsed_min": 0,
+      "est_min_p50": 35,
+      "est_min_p90": 65,
+      "done_frac": 0,
+      "blocker": null,
+      "note": "prior only: single-file allocator fix + one 120s-budget validation run",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T13:41:00Z",
+      "ws": "ws3",
+      "kind": "estimate",
+      "phase": "probe+report",
+      "phase_class": "probe",
+      "agent": "bg-9-4d992033",
+      "started_at": "2026-12-12T13:41:00Z",
+      "elapsed_min": 0,
+      "est_min_p50": 70,
+      "est_min_p90": 130,
+      "done_frac": 0,
+      "blocker": null,
+      "note": "prior only: 7 codebook types from ggml sources; fetch+corr risk high",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T13:41:00Z",
+      "ws": "ws7",
+      "kind": "estimate",
+      "phase": "probe+report",
+      "phase_class": "probe",
+      "agent": "bg-10-036f3ef8",
+      "started_at": "2026-12-12T13:41:00Z",
+      "elapsed_min": 0,
+      "est_min_p50": 50,
+      "est_min_p90": 90,
+      "done_frac": 0,
+      "blocker": null,
+      "note": "prior only: merge math simple; real-adapter availability unknown",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T13:41:00Z",
+      "ws": "ws9",
+      "kind": "estimate",
+      "phase": "gate+note",
+      "phase_class": "docs",
+      "agent": "bg-11-eee04817",
+      "started_at": "2026-12-12T13:41:00Z",
+      "elapsed_min": 0,
+      "est_min_p50": 25,
+      "est_min_p90": 45,
+      "done_frac": 0,
+      "blocker": null,
+      "note": "prior only: scripted gate check + arch note; network leg is the risk",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T13:41:00Z",
+      "ws": "ws10",
+      "kind": "estimate",
+      "phase": "wave1-docs",
+      "phase_class": "docs",
+      "agent": "bg-12-7e5a9c28",
+      "started_at": "2026-12-12T13:41:00Z",
+      "elapsed_min": 0,
+      "est_min_p50": 20,
+      "est_min_p90": 35,
+      "done_frac": 0,
+      "blocker": null,
+      "note": "prior only: index rows + vocab pass; bounded and mechanical",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T13:41:00Z",
+      "ws": "ws2",
+      "kind": "estimate",
+      "phase": "prep",
+      "phase_class": "prep",
+      "agent": "bg-13-422b0e56",
+      "started_at": "2026-12-12T13:41:00Z",
+      "elapsed_min": 0,
+      "est_min_p50": 45,
+      "est_min_p90": 80,
+      "done_frac": 0,
+      "blocker": null,
+      "note": "prior only: ggml fetch + design doc; implementation blocked on ws1 freeze",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T13:41:00Z",
+      "ws": "ws4",
+      "kind": "estimate",
+      "phase": "prep",
+      "phase_class": "prep",
+      "agent": "bg-14-cb0aaae1",
+      "started_at": "2026-12-12T13:41:00Z",
+      "elapsed_min": 0,
+      "est_min_p50": 35,
+      "est_min_p90": 60,
+      "done_frac": 0,
+      "blocker": null,
+      "note": "prior only: patch-map doc; grep-heavy but read-only",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T13:41:00Z",
+      "ws": "ws5",
+      "kind": "estimate",
+      "phase": "prep",
+      "phase_class": "prep",
+      "agent": "bg-15-694ff550",
+      "started_at": "2026-12-12T13:41:00Z",
+      "elapsed_min": 0,
+      "est_min_p50": 35,
+      "est_min_p90": 60,
+      "done_frac": 0,
+      "blocker": null,
+      "note": "prior only: header audit + design doc; v3 tag collision is the unknown",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T13:41:00Z",
+      "ws": "ws6",
+      "kind": "estimate",
+      "phase": "probe+decision",
+      "phase_class": "probe",
+      "agent": "bg-16-9f409862",
+      "started_at": "2026-12-12T13:41:00Z",
+      "elapsed_min": 0,
+      "est_min_p50": 45,
+      "est_min_p90": 80,
+      "done_frac": 0,
+      "blocker": null,
+      "note": "prior only: layout probe script + scored comparison; final call waits on ws1",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T02:53:00Z",
+      "ws": "program",
+      "kind": "actual",
+      "phase": "wave1-dispatch",
+      "phase_class": "kernel",
+      "agent": "coordinator-recovery",
+      "started_at": "2026-12-12T13:41:00Z",
+      "elapsed_min": null,
+      "est_min_p50": 60,
+      "est_min_p90": 110,
+      "done_frac": 0,
+      "blocker": null,
+      "note": "SESSION CRASH ~02:33 local: task list + all 10 bg agents lost. WS1 delegate had written fixes to MAIN tree not its worktree (verify_q4k.py + matmul/transformer/test patches); WS10 edits + WS9 gate script survived in worktrees; WS2-WS8 left nothing. Recovery: rebuild tasks, port WS1 harness into ws1-q4k, re-dispatch 8 lost briefs worktree-pinned.",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": "infra"
+    },
+    {
+      "ts": "2026-12-12T02:53:00Z",
+      "ws": "program",
+      "kind": "lesson",
+      "phase": "wave1-dispatch",
+      "phase_class": "kernel",
+      "agent": "coordinator-recovery",
+      "started_at": "2026-12-12T13:41:00Z",
+      "elapsed_min": null,
+      "est_min_p50": null,
+      "est_min_p90": null,
+      "done_frac": null,
+      "blocker": null,
+      "note": "Observation: bg delegate with absolute main-tree paths ignored worktree pinning and wrote to main. Why it matters: coordinator diffs miss work; parallel briefs collide. Rule: every brief must state worktree path FIRST and forbid main-tree writes; coordinator audits git status in BOTH trees at collection. Raises kernel-class prior mu0 until worktree-pinned runs refute it.",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": "infra"
+    },
+    {
+      "ts": "2026-12-12T03:05:00Z",
+      "ws": "program",
+      "kind": "lesson",
+      "phase": "recovery-log-hunt",
+      "phase_class": "kernel",
+      "agent": "coordinator-recovery-2",
+      "started_at": "2026-12-12T02:53:00Z",
+      "elapsed_min": 12,
+      "est_min_p50": 15,
+      "est_min_p90": 25,
+      "done_frac": 1,
+      "blocker": null,
+      "note": "Observation: crashed session transcript 5b1284a6 lines 68-95 proves all 10 first-wave delegates were still running at crash (00:37Z) with zero final reports delivered; their work exists only as on-disk footprints (WS10 edits, WS9 script, WS1 main-tree writes). Why it matters: parent-transcript absence != delegate never ran; always audit worktrees+main diff before re-dispatching. Rule: recovery = log hunt (parent JSONL) + both-tree git status + file-history, then re-dispatch only what is provably absent. Estimate was accurate (12m vs p50 15m, cause accurate).",
+      "actual_min": 12,
+      "est_error": -3,
+      "error_cause": "accurate"
+    },
+    {
+      "ts": "2026-12-12T01:11:00Z",
+      "ws": "ws3",
+      "kind": "estimate",
+      "phase": "fetch",
+      "agent": "ws3-iq-redispatch",
+      "started_at": "2026-12-12T01:11:00Z",
+      "elapsed_min": 0,
+      "est_min_p50": 45,
+      "est_min_p90": 80,
+      "done_frac": 0,
+      "blocker": null,
+      "note": "prior (probe class): fetch ggml sources, translate 7 dequantizers, synthetic verify, report",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T01:40:00Z",
+      "ws": "ws3",
+      "kind": "checkpoint",
+      "phase": "fetch",
+      "agent": "ws3-iq-redispatch",
+      "started_at": "2026-12-12T01:11:00Z",
+      "elapsed_min": 29,
+      "est_min_p50": 45,
+      "est_min_p90": 80,
+      "done_frac": 0.35,
+      "blocker": null,
+      "note": "ggml-common.h/ggml-quants.c/ggml.h fetched @1f48d0c2; tables+dequant loops read; gguf_import.TYPE_NAME stale (TQ ids 34/35 not 25/26) noted",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T03:40:00Z",
+      "ws": "ws3",
+      "kind": "actual",
+      "phase": "finish",
+      "agent": "ws3-iq-redispatch",
+      "started_at": "2026-12-12T01:11:00Z",
+      "elapsed_min": 149,
+      "est_min_p50": 45,
+      "est_min_p90": 80,
+      "done_frac": 1,
+      "blocker": null,
+      "note": "scripts/gguf_iq_probe.py (7 dequantizers, verbatim tables) + SYNTHETIC selftest pass (TQ repack byte-identical); real-file mode graceful on Q4_K_M (no IQ file locally); report written",
+      "actual_min": 149,
+      "est_error": 104,
+      "error_cause": "oracle-mismatch"
+    },
+    {
+      "ts": "2026-12-12T03:40:00Z",
+      "ws": "ws3",
+      "kind": "lesson",
+      "phase": "finish",
+      "agent": "ws3-iq-redispatch",
+      "started_at": "2026-12-12T01:11:00Z",
+      "elapsed_min": 149,
+      "est_min_p50": 45,
+      "est_min_p90": 80,
+      "done_frac": 1,
+      "blocker": null,
+      "note": "ksigns_iq2xs bytes are all even-popcount: any IQ2/IQ3_XXS synthetic quantizer must parity-fix sign groups (flip smallest-|x|) or ~half of groups are unrepresentable; gguf_import.TYPE_NAME TQ/BF16 ids diverge from upstream ggml.h (34/35/30) — fix before merging IQ into importer",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T01:19:11Z",
+      "ws": "ws4",
+      "kind": "actual",
+      "phase": "prep",
+      "phase_class": "prep",
+      "agent": "ws4-prep-redispatch",
+      "started_at": "2026-12-12T01:11:00Z",
+      "elapsed_min": 6,
+      "est_min_p50": 35,
+      "est_min_p90": 60,
+      "done_frac": 1,
+      "blocker": "ws1-merge (implementation staged, no code edits)",
+      "note": "PREP complete (re-dispatch after crash): docs/cpu-inference/data/ws4-patch-map.md written from verified baseline 44d7526 — CTX_QK_NORM append@408/CTX_SIZE 408->416 zero-shift (CTX_SIZE refs: definition + resb only), loader store after .ver_done:158 covering v1/v2/v3, recipe gate 822-839, S3c single gate@958->knorm_done:991, exporter tensor-probe+head_dim-derive recommendation, verify_ref no-QK+--raw design lands-first, SmolLM2 --raw gate first / Qwen2.5 failure-control only. Blockers: B1 SmolLM2 BF16 safetensors missing (GGUF only), B2 Qwen2.5 BF16 (failure path only). No benchmarks/downloads/code edits.",
+      "actual_min": 6,
+      "est_error": -29,
+      "error_cause": "accurate"
+    },
+    {
+      "ts": "2026-12-12T01:09:43Z",
+      "ws": "ws5",
+      "kind": "estimate",
+      "phase": "prep",
+      "phase_class": "prep",
+      "agent": "ws5-prep-redispatch",
+      "started_at": "2026-12-12T01:09:43Z",
+      "elapsed_min": 0,
+      "est_min_p50": 35,
+      "est_min_p90": 60,
+      "done_frac": 0,
+      "blocker": "impl blocked on WS4; prep only",
+      "note": "prior carried from dashboard estimates.jsonl ws5 row: header audit + design doc; v3 tag collision is the unknown",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T01:35:07Z",
+      "ws": "ws5",
+      "kind": "checkpoint",
+      "phase": "prep",
+      "phase_class": "prep",
+      "agent": "ws5-prep-redispatch",
+      "started_at": "2026-12-12T01:09:43Z",
+      "elapsed_min": 25.4,
+      "est_min_p50": 35,
+      "est_min_p90": 60,
+      "done_frac": 1,
+      "blocker": "impl blocked on WS4 (Wave 2); no code by design",
+      "note": "design doc written: docs/cpu-inference/data/ws5-specials-design.md (header map, usage map, exporter sketch, compat matrix, gate); corrections: CTX_SIZE=408 not 392, no HDR_V3_TAGS symbol, bytes 120-127 free in v1/v2/v3",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T01:35:07Z",
+      "ws": "ws5",
+      "kind": "actual",
+      "phase": "prep",
+      "phase_class": "prep",
+      "agent": "ws5-prep-redispatch",
+      "started_at": "2026-12-12T01:09:43Z",
+      "elapsed_min": 25.4,
+      "est_min_p50": 35,
+      "est_min_p90": 60,
+      "done_frac": 1,
+      "blocker": null,
+      "note": "PREP complete (design only, impl still blocked on WS4): recommends flag-gated 256B header ext 128-155 + CTX append of 6 u32 (bump size by 24) + BPE-derived role words; gate = SmolLM2 chat vs Qwen3 regression. Finished inside p90 (25.4m < 60m) but 27% under p50: brief premises CTX_SIZE=392/HDR_V3_TAGS=120 were wrong, resolving them early removed the feared v3-collision unknown",
+      "actual_min": 25.4,
+      "est_error": -9.6,
+      "error_cause": "unknown-mechanics"
+    },
+    {
+      "ts": "2026-12-12T01:35:21Z",
+      "ws": "ws5",
+      "kind": "lesson",
+      "phase": "prep",
+      "phase_class": "prep",
+      "agent": "ws5-prep-redispatch",
+      "started_at": "2026-12-12T01:09:43Z",
+      "elapsed_min": 25.4,
+      "est_min_p50": null,
+      "est_min_p90": null,
+      "done_frac": 1,
+      "blocker": null,
+      "note": "Observation: brief premise CTX_SIZE=392/HDR_V3_TAGS=120 was wrong against baseline (CTX_SIZE=408; no HDR_V3_TAGS symbol; v3 kind offset lives at 112-119, bytes 120-127 free in all versions). Why it matters: every Wave-2 CTX/header append must be computed from constants.inc as merged (WS4 tail moves the base), not from brief prose. Rule: WS5 impl appends 6 u32 at the then-current CTX_SIZE and bumps by 24; coordinator re-greps constants.inc before merge review.",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": "unknown-mechanics"
+    },
+    {
+      "ts": "2026-12-12T01:14:00Z",
+      "ws": "ws6",
+      "kind": "estimate",
+      "phase": "probe+decision",
+      "phase_class": "probe",
+      "agent": "ws6-redispatch",
+      "started_at": "2026-12-12T01:14:00Z",
+      "elapsed_min": 0,
+      "est_min_p50": 45,
+      "est_min_p90": 80,
+      "done_frac": 0,
+      "blocker": null,
+      "note": "prior: probe script + scored decision doc; re-dispatch after crash, no remnants found in worktree",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T01:36:15Z",
+      "ws": "ws6",
+      "kind": "actual",
+      "phase": "probe+decision",
+      "phase_class": "probe",
+      "agent": "ws6-redispatch",
+      "started_at": "2026-12-12T01:14:00Z",
+      "elapsed_min": 22,
+      "est_min_p50": 45,
+      "est_min_p90": 80,
+      "done_frac": 1,
+      "blocker": null,
+      "note": "probe exit 0 both files (0 hard errors); Q4_K_M mixed-tag spans 9937920/8856576, QKV+gateup contiguity 0/28 both files; decision PROVISIONAL packed-v3 29/35 vs direct 20/35, pending WS1 freeze; header-parse only (231/195ms Python GGUF vs 0.03ms 128B read), no tok/s (host contended)",
+      "actual_min": 22,
+      "est_error": -23,
+      "error_cause": "accurate"
+    },
+    {
+      "ts": "2026-12-12T01:36:15Z",
+      "ws": "ws6",
+      "kind": "lesson",
+      "phase": "probe+decision",
+      "phase_class": "probe",
+      "agent": "ws6-redispatch",
+      "started_at": "2026-12-12T01:14:00Z",
+      "elapsed_min": 22,
+      "est_min_p50": 45,
+      "est_min_p90": 80,
+      "done_frac": 1,
+      "blocker": null,
+      "note": "GGUF writer order breaks fused QKV/gate+up contiguity on 28/28 layers in both Qwen3-0.6B files (Q4_K_M + Q8_0): any direct-GGUF loader must split fused tp_matmul calls per tensor — verify contiguity per file with gguf_layout_probe.py before assuming fused dispatch works",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T00:58:48Z",
+      "ws": "ws7",
+      "kind": "estimate",
+      "phase": "probe+report",
+      "phase_class": "probe",
+      "agent": "ws7-redispatch",
+      "started_at": "2026-12-12T00:58:48Z",
+      "elapsed_min": 0,
+      "est_min_p50": 50,
+      "est_min_p90": 90,
+      "done_frac": 0,
+      "blocker": null,
+      "note": "re-dispatch estimate (prior carried from crashed bg-10-036f3ef8): PEFT merge math simple; real-adapter availability unknown; synthetic fallback planned",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T01:22:16Z",
+      "ws": "ws7",
+      "kind": "checkpoint",
+      "phase": "probe+report",
+      "phase_class": "probe",
+      "agent": "ws7-redispatch",
+      "started_at": "2026-12-12T00:58:48Z",
+      "elapsed_min": 23.5,
+      "est_min_p50": 50,
+      "est_min_p90": 90,
+      "done_frac": 0.6,
+      "blocker": null,
+      "note": "adapter search done: none on disk (both models/ trees + HF cache, read-only); probe written, synthetic pass <=2.4e-07; report draft in progress",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T01:22:16Z",
+      "ws": "ws7",
+      "kind": "lesson",
+      "phase": "probe+report",
+      "phase_class": "probe",
+      "agent": "ws7-redispatch",
+      "started_at": "2026-12-12T00:58:48Z",
+      "elapsed_min": 23.5,
+      "est_min_p50": null,
+      "est_min_p90": null,
+      "done_frac": 0.6,
+      "blocker": null,
+      "note": "Observation: no PEFT adapter + no peft package + no llama.cpp checkout on this host, so GGUF-LoRA naming cannot be primary-source verified locally. Why it matters: unverified converter names quoted as fact would poison a future importer. Rule: flag verified-vs-unverified per claim in WS7 report s4; verify against a real llama.cpp tree before writing GGUF-LoRA code.",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T01:22:16Z",
+      "ws": "ws7",
+      "kind": "actual",
+      "phase": "probe+report",
+      "phase_class": "probe",
+      "agent": "ws7-redispatch",
+      "started_at": "2026-12-12T00:58:48Z",
+      "elapsed_min": 23.5,
+      "est_min_p50": 50,
+      "est_min_p90": 90,
+      "done_frac": 1,
+      "blocker": null,
+      "note": "done: scripts/lora_merge_probe.py (synthetic <=1e-6 + real-shape 7-target CLI pass, error paths exit2) + docs/cpu-inference/data/lora-probe-report.md (merge-vs-runtime, r8/16/64 residency, Q4_K requant warning, GGUF naming verified/unverified, licences); no engine edits/benchmarks/downloads",
+      "actual_min": 23.5,
+      "est_error": -26.5,
+      "error_cause": "missing-input"
+    },
+    {
+      "ts": "2026-12-12T01:20:00Z",
+      "ws": "ws10",
+      "kind": "checkpoint",
+      "phase": "verify",
+      "agent": "leaf-ws9-finish-ws10-verify",
+      "started_at": "2026-12-12T00:55:00Z",
+      "elapsed_min": 25,
+      "est_min_p50": null,
+      "est_min_p90": null,
+      "done_frac": 0,
+      "blocker": null,
+      "note": "COPY NOTE ONLY (verify by leaf, ws10 worktree untouched/read-only): WS10 diff = README +3 (extension-plan/handoff/requests-log rows; benchmarking-guide row pre-existed), extension-plan +2 (execution-context blockquote). requests-log append MISSING (identical to ws9 baseline, no 2026-12-12 instruction append in diff); handoff facts NOT folded into README beyond index row; vocab pass NOT evidenced in diff (no q1-q4=bit-width definition added; correct usage pre-exists in requests-log:102/handoff:175). Coordinator follow-up in leaf final report.",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T00:55:00Z",
+      "ws": "ws9",
+      "kind": "estimate",
+      "phase": "audit",
+      "agent": "leaf-ws9-finish-ws10-verify",
+      "started_at": "2026-12-12T00:55:00Z",
+      "elapsed_min": 0,
+      "est_min_p50": 30,
+      "est_min_p90": 50,
+      "done_frac": 0,
+      "blocker": null,
+      "note": "start: review inherited 245-line gate script vs S4, fix bugs only, one run + dated report with S7/arch-delta; estimates are weak-prior (docs/script class)",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T01:09:00Z",
+      "ws": "ws9",
+      "kind": "checkpoint",
+      "phase": "finish",
+      "agent": "leaf-ws9-finish-ws10-verify",
+      "started_at": "2026-12-12T00:55:00Z",
+      "elapsed_min": 14,
+      "est_min_p50": 30,
+      "est_min_p90": 50,
+      "done_frac": 0.6,
+      "blocker": null,
+      "note": "2 bugs fixed pre-run (free -g $6->$7 available col; mtp- filter to S4 verbatim); single gate run done exit1 NO-GO; writing dated report",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T01:20:00Z",
+      "ws": "ws9",
+      "kind": "actual",
+      "phase": "finish",
+      "agent": "leaf-ws9-finish-ws10-verify",
+      "started_at": "2026-12-12T00:55:00Z",
+      "elapsed_min": 25,
+      "est_min_p50": 30,
+      "est_min_p90": 50,
+      "done_frac": 1,
+      "blocker": null,
+      "note": "WS9 done: patched script (2 one-line fixes), one NO-GO run 2026-12-12T01:08:51Z exit1, docs/cpu-inference/data/qwen38-gate-2026-12-12.md (verbatim+S7+arch-delta, KV/per-expert labelled estimates); disk-leg-not-enforced + S7.3/S7.4 unchecked flagged for coordinator",
+      "actual_min": 25,
+      "est_error": -5,
+      "error_cause": "accurate"
+    },
+    {
+      "ts": "2026-12-12T01:20:00Z",
+      "ws": "ws9",
+      "kind": "lesson",
+      "phase": "verify",
+      "agent": "leaf-ws9-finish-ws10-verify",
+      "started_at": "2026-12-12T00:55:00Z",
+      "elapsed_min": 25,
+      "est_min_p50": 30,
+      "est_min_p90": 50,
+      "done_frac": 1,
+      "blocker": null,
+      "note": "free -g available is $7 not $6 (Mem: label shifts columns); gated on buff/cache silently because both were 2GiB on this host. Rule: parse free by header name or assert $7, and smoke-test parsers where the wrong column coincides.",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T13:41:00Z",
+      "ws": "ws8",
+      "kind": "estimate",
+      "phase": "fix+verify",
+      "phase_class": "bench",
+      "agent": "ws8-retry2",
+      "started_at": "2026-12-12T13:41:00Z",
+      "elapsed_min": 0,
+      "est_min_p50": 35,
+      "est_min_p90": 65,
+      "done_frac": 0,
+      "blocker": null,
+      "note": "prior only (coordinator row): single-file allocator fix + one 120s-budget validation run",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T13:46:00Z",
+      "ws": "ws8",
+      "kind": "estimate",
+      "phase": "fix+verify",
+      "phase_class": "bench",
+      "agent": "ws8-retry2",
+      "started_at": "2026-12-12T13:41:00Z",
+      "elapsed_min": 5,
+      "est_min_p50": 30,
+      "est_min_p90": 55,
+      "done_frac": 0.05,
+      "blocker": "llama.cpp binaries absent in both trees (gitignored build/); restoring official b12816 bundle into worktree",
+      "note": "retry2 start: read server.py+guide+plan+dashboard schema; defects confirmed; measured history t2/t4/t8=23/20/42s ppl~9-12s smoke TIMEOUT@45s twice",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T13:54:00Z",
+      "ws": "ws8",
+      "kind": "checkpoint",
+      "phase": "fix+verify",
+      "phase_class": "bench",
+      "agent": "ws8-retry2",
+      "started_at": "2026-12-12T13:41:00Z",
+      "elapsed_min": 13,
+      "est_min_p50": 30,
+      "est_min_p90": 55,
+      "done_frac": 0.6,
+      "blocker": null,
+      "note": "allocator+load-gate implemented (reserve ppl 15s/smoke 60s first, bench remainder adaptive split, smoke opt-in default-off + SKIP_BUDGET row, load gate >=0.2 refuses unless allow_loaded); py_compile OK; allocator unit cases pass; MIN_BENCH_THREAD_S raised 8->15s after default-profile arithmetic showed 8s/thread caps infeasible",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T13:59:02Z",
+      "ws": "ws8",
+      "kind": "checkpoint",
+      "phase": "verify",
+      "phase_class": "bench",
+      "agent": "ws8-retry2",
+      "started_at": "2026-12-12T13:41:00Z",
+      "elapsed_min": 18,
+      "est_min_p50": 30,
+      "est_min_p90": 55,
+      "done_frac": 0.85,
+      "blocker": "host load 0.16-0.39 from sibling pnpm install; tg rates ~2x depressed vs idle history",
+      "note": "run1 serial: budget_exceeded=false elapsed=114.57s<=120s; t4/t8 OK (30.3s/36.4s), ppl OK 16.5884 exact-match (13.4s), smoke SKIP_BUDGET; t2 TIMEOUT@34s cap (contention); load gate refused at 0.23 pre-run as designed; bench_health all present",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T14:02:00Z",
+      "ws": "ws8",
+      "kind": "actual",
+      "phase": "fix+verify",
+      "phase_class": "bench",
+      "agent": "ws8-retry2",
+      "started_at": "2026-12-12T13:41:00Z",
+      "elapsed_min": 21,
+      "est_min_p50": 30,
+      "est_min_p90": 55,
+      "done_frac": 1,
+      "blocker": null,
+      "note": "DONE: allocator+load gate+threads default 2,4,8 agreement+smoke opt-in; py_compile OK; ONE serial run_benchmark budget_exceeded=false elapsed<=120s; guide s5 blurb; worktree artifacts cleaned (binaries/corpus symlink/data rows removed, gitignored anyway)",
+      "actual_min": 21,
+      "est_error": -9,
+      "error_cause": "host-contention"
+    },
+    {
+      "ts": "2026-12-12T14:02:00Z",
+      "ws": "ws8",
+      "kind": "lesson",
+      "phase": "verify",
+      "phase_class": "bench",
+      "agent": "ws8-retry2",
+      "started_at": "2026-12-12T13:41:00Z",
+      "elapsed_min": 21,
+      "est_min_p50": null,
+      "est_min_p90": null,
+      "done_frac": null,
+      "blocker": null,
+      "note": "Observation: 1-min loadavg <0.2 at gate instant does not prove idle for a 120s run (this run: gate passed at 0.16 yet tg64 read 14.3 vs 33.6-37.3 idle history, sibling pnpm install spiked load to 2.74 right after). Why it matters: every WS timing claim on this shared 4-core box can be silently ~2x depressed while still passing a point-in-time gate. Rule: record loadavg at start AND end of serial runs; treat tg control >20% off history as discard-and-wait per benchmarking-guide s2.",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": "host-contention"
+    },
+    {
+      "ts": "2026-12-12T15:50:00Z",
+      "ws": "ws2",
+      "kind": "checkpoint",
+      "phase": "step0-verify",
+      "phase_class": "kernel",
+      "agent": "ws2-k123",
+      "started_at": "2026-12-12T15:43:00Z",
+      "elapsed_min": 7,
+      "est_min_p50": null,
+      "est_min_p90": null,
+      "done_frac": 0.15,
+      "blocker": null,
+      "note": "rebased worktree-ws2-k123 onto main 40b74a8 (clean FF, no conflicts). STEP0: in-tree dequant_q5_k/dequant_q3_k CRASH on 100% of inputs (empty qh/hm slices; q3 aux 3-vs-4 words) vs literal ggml translation (master 0528f5a); dequant_q2_k correct. Fixed gguf_import.py (3 hunks); post-fix corr 1.000000 maxdiff 0.0 on synthetic + 36 real Q5_K tensors. Excerpts saved docs/cpu-inference/data/ws2-ggml-excerpts.md"
+    },
+    {
+      "ts": "2026-12-12T16:05:00Z",
+      "ws": "ws2",
+      "kind": "checkpoint",
+      "phase": "step1-kernels",
+      "phase_class": "kernel",
+      "agent": "ws2-k123",
+      "started_at": "2026-12-12T15:43:00Z",
+      "elapsed_min": 22,
+      "est_min_p50": null,
+      "est_min_p90": null,
+      "done_frac": 0.6,
+      "blocker": null,
+      "note": "matmul_q5k/q2k/q3k_range + dequant_row_* implemented in matmul.asm tail (FP32 acts, Q5_K vector AVX2, Q2/Q3 scalar). Unit vs fixed oracle: dequants maxdiff 0.0 corr 1.0 (synthetic + real GGUF Q5_K row); matmul 8-row max <=1.8e-07. Dispatch kinds 3/4/5 threads.asm; transformer tags 4/5/6 via embed byte + zero layer words (frozen 2-bit fields untouched for 2/3); exporter TYPE_TO_TAG 4/5/6"
+    },
+    {
+      "ts": "2026-12-12T16:31:00Z",
+      "ws": "ws2",
+      "kind": "actual",
+      "phase": "step2-verify",
+      "phase_class": "kernel",
+      "agent": "ws2-k123",
+      "started_at": "2026-12-12T15:43:00Z",
+      "elapsed_min": 48,
+      "est_min_p50": null,
+      "est_min_p90": null,
+      "done_frac": 1,
+      "blocker": null,
+      "note": "DONE: make check + test_math PASS; WS1 test_q4k numbers reproduced exactly (Q4_K/Q6_K byte-identical behavior); greedy Q4_K v3 regression byte-identical to WS1 text on ws1 artifact (main-tree artifact is the inferior predecessor copy per WS1 report - garbage on BOTH pristine and patched builds). Load 0.77-0.91 >=0.2 so tok/s medians skipped (correctness-only, stated). No homogeneous Q5_K/Q2_K/Q3_K GGUF locally -> no end-to-end WS2-quant decode possible; kernels proven at unit level vs ggml-exact oracle"
+    },
+    {
+      "ts": "2026-12-12T16:31:00Z",
+      "ws": "ws2",
+      "kind": "lesson",
+      "phase": "step1-kernels",
+      "phase_class": "kernel",
+      "agent": "ws2-k123",
+      "started_at": "2026-12-12T15:43:00Z",
+      "elapsed_min": 48,
+      "est_min_p50": null,
+      "est_min_p90": null,
+      "done_frac": null,
+      "blocker": null,
+      "note": "Lessons: (1) AVX2 has no vpsrlw/vpsrld-by-CL at 256-bit - use mask+widen+vpsrlvd immediate-count-vector. (2) Callee-saved d/dmin regs (xmm8/9) must never double as unpack temps across sub-blocks. (3) Argument registers (rdi row ptr) reused as inner-loop scratch are the #1 crash class in these kernels - three separate instances found by segfault triage. (4) Frozen 2-bit tag fields leave no room for tags 4/5/6; embed-byte-only encoding with 0x0000 layer words is the minimal additive extension."
+    },
+    {
+      "ts": "2026-12-12T16:20:00Z",
+      "ws": "ws4",
+      "kind": "actual",
+      "phase": "impl-retry-2",
+      "phase_class": "kernel",
+      "agent": "bg-14-8ece9684",
+      "started_at": "2026-12-12T16:05:00Z",
+      "elapsed_min": 8.3,
+      "est_min_p50": 45,
+      "est_min_p90": 80,
+      "done_frac": 0.15,
+      "blocker": "permission-denied (3rd)",
+      "note": "DIED on tool permission denial again (18 uses, 938k tok). Finding before death: SmolLM2 Q4_K_M GGUF mixed-type dim=960 not %256 -> v3 packed gate blocks GGUF --raw route; gate must use Q8_0 export path. Partial edits unknown until audit.",
+      "actual_min": 8.3,
+      "est_error": -36.7,
+      "error_cause": "infra"
+    },
+    {
+      "ts": "2026-12-12T01:09:43Z",
+      "ws": "ws5",
+      "kind": "estimate",
+      "phase": "prep",
+      "phase_class": "prep",
+      "agent": "ws5-prep-redispatch",
+      "started_at": "2026-12-12T01:09:43Z",
+      "elapsed_min": 0,
+      "est_min_p50": 35,
+      "est_min_p90": 60,
+      "done_frac": 0,
+      "blocker": "impl blocked on WS4; prep only",
+      "note": "prior carried from dashboard estimates.jsonl ws5 row: header audit + design doc; v3 tag collision is the unknown",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T01:35:07Z",
+      "ws": "ws5",
+      "kind": "checkpoint",
+      "phase": "prep",
+      "phase_class": "prep",
+      "agent": "ws5-prep-redispatch",
+      "started_at": "2026-12-12T01:09:43Z",
+      "elapsed_min": 25.4,
+      "est_min_p50": 35,
+      "est_min_p90": 60,
+      "done_frac": 1,
+      "blocker": "impl blocked on WS4 (Wave 2); no code by design",
+      "note": "design doc written: docs/cpu-inference/data/ws5-specials-design.md (header map, usage map, exporter sketch, compat matrix, gate); corrections: CTX_SIZE=408 not 392, no HDR_V3_TAGS symbol, bytes 120-127 free in v1/v2/v3",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T01:35:07Z",
+      "ws": "ws5",
+      "kind": "actual",
+      "phase": "prep",
+      "phase_class": "prep",
+      "agent": "ws5-prep-redispatch",
+      "started_at": "2026-12-12T01:09:43Z",
+      "elapsed_min": 25.4,
+      "est_min_p50": 35,
+      "est_min_p90": 60,
+      "done_frac": 1,
+      "blocker": null,
+      "note": "PREP complete (design only, impl still blocked on WS4): recommends flag-gated 256B header ext 128-155 + CTX append of 6 u32 (bump size by 24) + BPE-derived role words; gate = SmolLM2 chat vs Qwen3 regression. Finished inside p90 (25.4m < 60m) but 27% under p50: brief premises CTX_SIZE=392/HDR_V3_TAGS=120 were wrong, resolving them early removed the feared v3-collision unknown",
+      "actual_min": 25.4,
+      "est_error": -9.6,
+      "error_cause": "unknown-mechanics"
+    },
+    {
+      "ts": "2026-12-12T01:35:21Z",
+      "ws": "ws5",
+      "kind": "lesson",
+      "phase": "prep",
+      "phase_class": "prep",
+      "agent": "ws5-prep-redispatch",
+      "started_at": "2026-12-12T01:09:43Z",
+      "elapsed_min": 25.4,
+      "est_min_p50": null,
+      "est_min_p90": null,
+      "done_frac": 1,
+      "blocker": null,
+      "note": "Observation: brief premise CTX_SIZE=392/HDR_V3_TAGS=120 was wrong against baseline (CTX_SIZE=408; no HDR_V3_TAGS symbol; v3 kind offset lives at 112-119, bytes 120-127 free in all versions). Why it matters: every Wave-2 CTX/header append must be computed from constants.inc as merged (WS4 tail moves the base), not from brief prose. Rule: WS5 impl appends 6 u32 at the then-current CTX_SIZE and bumps by 24; coordinator re-greps constants.inc before merge review.",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": "unknown-mechanics"
+    },
+    {
+      "ts": "2026-12-12T15:30:00Z",
+      "ws": "ws5",
+      "kind": "estimate",
+      "phase": "impl",
+      "phase_class": "kernel",
+      "agent": "ws5-impl",
+      "started_at": "2026-12-12T15:28:20Z",
+      "elapsed_min": 1.7,
+      "est_min_p50": 90,
+      "est_min_p90": 150,
+      "done_frac": 0,
+      "blocker": null,
+      "note": "impl start on base 90003c8: CTX_SIZE=408 (WS4 branch also still 408, append 6xu32 at 408->432); HDR_FLAG_SPECIALS=16 free; SmolLM2 .asmbin absent in main models (GGUF only, WS4-owned export) -> gate = Qwen3 prompt-id identity + synthetic unit prompt dump; pre-change prompt baseline captured (chat/think/raw)",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T16:09:33Z",
+      "ws": "ws5",
+      "kind": "checkpoint",
+      "phase": "impl",
+      "phase_class": "kernel",
+      "agent": "ws5-impl",
+      "started_at": "2026-12-12T15:28:20Z",
+      "elapsed_min": 41.2,
+      "est_min_p50": 90,
+      "est_min_p90": 150,
+      "done_frac": 0.9,
+      "blocker": "SmolLM2 .asmbin smoke gated on WS4 export (absent locally: GGUF only, no downloads); synthetic unit harness covers prompt-id logic",
+      "note": "impl complete: HDR_FLAG_SPECIALS=16 + 256B ext, CTX append at 408->432 (base 90003c8; WS4 branch also 408 at check time), loader fallback/validation, BPE-derived roles, resolver in both exporters; gate: legacy v2 + flagged v2/v3 prompt-id identity PASS, test_ws5 unit 5/5 PASS, loader negatives 5/5 reject, make check/test-math/os PASS",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T16:09:33Z",
+      "ws": "ws5",
+      "kind": "actual",
+      "phase": "impl",
+      "phase_class": "kernel",
+      "agent": "ws5-impl",
+      "started_at": "2026-12-12T15:28:20Z",
+      "elapsed_min": 41.2,
+      "est_min_p50": 90,
+      "est_min_p90": 150,
+      "done_frac": 1,
+      "blocker": null,
+      "note": "WS5 impl done in 41.2m vs p50 90m: overrun risk was tok_encode_bpe len=min(len,max_toks) clamp + r9 clobber + packed-u32 64-bit store overlap + testq-$0 always-zero (4 latent traps found by gate, all fixed+proven); SmolLM2 engine smoke deferred to WS4 artifact (unit-level proof instead)",
+      "actual_min": 41.2,
+      "est_error": -48.8,
+      "error_cause": "scope"
+    },
+    {
+      "ts": "2026-12-12T16:09:33Z",
+      "ws": "ws5",
+      "kind": "lesson",
+      "phase": "impl",
+      "phase_class": "kernel",
+      "agent": "ws5-impl",
+      "started_at": "2026-12-12T15:28:20Z",
+      "elapsed_min": 41.2,
+      "est_min_p50": null,
+      "est_min_p90": null,
+      "done_frac": 1,
+      "blocker": null,
+      "note": "Observation: tok_encode_bpe silently truncates input to max_toks bytes and clobbers r9/rcx/rdx/r8-r15; packed-u32 CTX fields must use dword stores (64-bit mov zeroes the neighbour); `testq $0,mem` always sets ZF. Why it matters: every WS4/WS5 append into g_ctx or BPE helper call inherits these traps. Rule: pass max_toks>=len_text_bytes, save cross-call state to memory, dword-store packed u32s, cmp-not-test against 0.",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": "unknown-mechanics"
+    },
+    {
+      "ts": "2026-12-12T01:09:43Z",
+      "ws": "ws5",
+      "kind": "estimate",
+      "phase": "prep",
+      "phase_class": "prep",
+      "agent": "ws5-prep-redispatch",
+      "started_at": "2026-12-12T01:09:43Z",
+      "elapsed_min": 0,
+      "est_min_p50": 35,
+      "est_min_p90": 60,
+      "done_frac": 0,
+      "blocker": "impl blocked on WS4; prep only",
+      "note": "prior carried from dashboard estimates.jsonl ws5 row: header audit + design doc; v3 tag collision is the unknown",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T01:35:07Z",
+      "ws": "ws5",
+      "kind": "checkpoint",
+      "phase": "prep",
+      "phase_class": "prep",
+      "agent": "ws5-prep-redispatch",
+      "started_at": "2026-12-12T01:09:43Z",
+      "elapsed_min": 25.4,
+      "est_min_p50": 35,
+      "est_min_p90": 60,
+      "done_frac": 1,
+      "blocker": "impl blocked on WS4 (Wave 2); no code by design",
+      "note": "design doc written: docs/cpu-inference/data/ws5-specials-design.md (header map, usage map, exporter sketch, compat matrix, gate); corrections: CTX_SIZE=408 not 392, no HDR_V3_TAGS symbol, bytes 120-127 free in v1/v2/v3",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T01:35:07Z",
+      "ws": "ws5",
+      "kind": "actual",
+      "phase": "prep",
+      "phase_class": "prep",
+      "agent": "ws5-prep-redispatch",
+      "started_at": "2026-12-12T01:09:43Z",
+      "elapsed_min": 25.4,
+      "est_min_p50": 35,
+      "est_min_p90": 60,
+      "done_frac": 1,
+      "blocker": null,
+      "note": "PREP complete (design only, impl still blocked on WS4): recommends flag-gated 256B header ext 128-155 + CTX append of 6 u32 (bump size by 24) + BPE-derived role words; gate = SmolLM2 chat vs Qwen3 regression. Finished inside p90 (25.4m < 60m) but 27% under p50: brief premises CTX_SIZE=392/HDR_V3_TAGS=120 were wrong, resolving them early removed the feared v3-collision unknown",
+      "actual_min": 25.4,
+      "est_error": -9.6,
+      "error_cause": "unknown-mechanics"
+    },
+    {
+      "ts": "2026-12-12T01:35:21Z",
+      "ws": "ws5",
+      "kind": "lesson",
+      "phase": "prep",
+      "phase_class": "prep",
+      "agent": "ws5-prep-redispatch",
+      "started_at": "2026-12-12T01:09:43Z",
+      "elapsed_min": 25.4,
+      "est_min_p50": null,
+      "est_min_p90": null,
+      "done_frac": 1,
+      "blocker": null,
+      "note": "Observation: brief premise CTX_SIZE=392/HDR_V3_TAGS=120 was wrong against baseline (CTX_SIZE=408; no HDR_V3_TAGS symbol; v3 kind offset lives at 112-119, bytes 120-127 free in all versions). Why it matters: every Wave-2 CTX/header append must be computed from constants.inc as merged (WS4 tail moves the base), not from brief prose. Rule: WS5 impl appends 6 u32 at the then-current CTX_SIZE and bumps by 24; coordinator re-greps constants.inc before merge review.",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": "unknown-mechanics"
+    },
+    {
+      "ts": "2026-12-12T15:30:00Z",
+      "ws": "ws5",
+      "kind": "estimate",
+      "phase": "impl",
+      "phase_class": "kernel",
+      "agent": "ws5-impl",
+      "started_at": "2026-12-12T15:28:20Z",
+      "elapsed_min": 1.7,
+      "est_min_p50": 90,
+      "est_min_p90": 150,
+      "done_frac": 0,
+      "blocker": null,
+      "note": "impl start on base 90003c8: CTX_SIZE=408 (WS4 branch also still 408, append 6xu32 at 408->432); HDR_FLAG_SPECIALS=16 free; SmolLM2 .asmbin absent in main models (GGUF only, WS4-owned export) -> gate = Qwen3 prompt-id identity + synthetic unit prompt dump; pre-change prompt baseline captured (chat/think/raw)",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T16:09:33Z",
+      "ws": "ws5",
+      "kind": "checkpoint",
+      "phase": "impl",
+      "phase_class": "kernel",
+      "agent": "ws5-impl",
+      "started_at": "2026-12-12T15:28:20Z",
+      "elapsed_min": 41.2,
+      "est_min_p50": 90,
+      "est_min_p90": 150,
+      "done_frac": 0.9,
+      "blocker": "SmolLM2 .asmbin smoke gated on WS4 export (absent locally: GGUF only, no downloads); synthetic unit harness covers prompt-id logic",
+      "note": "impl complete: HDR_FLAG_SPECIALS=16 + 256B ext, CTX append at 408->432 (base 90003c8; WS4 branch also 408 at check time), loader fallback/validation, BPE-derived roles, resolver in both exporters; gate: legacy v2 + flagged v2/v3 prompt-id identity PASS, test_ws5 unit 5/5 PASS, loader negatives 5/5 reject, make check/test-math/os PASS",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T16:09:33Z",
+      "ws": "ws5",
+      "kind": "actual",
+      "phase": "impl",
+      "phase_class": "kernel",
+      "agent": "ws5-impl",
+      "started_at": "2026-12-12T15:28:20Z",
+      "elapsed_min": 41.2,
+      "est_min_p50": 90,
+      "est_min_p90": 150,
+      "done_frac": 1,
+      "blocker": null,
+      "note": "WS5 impl done in 41.2m vs p50 90m: overrun risk was tok_encode_bpe len=min(len,max_toks) clamp + r9 clobber + packed-u32 64-bit store overlap + testq-$0 always-zero (4 latent traps found by gate, all fixed+proven); SmolLM2 engine smoke deferred to WS4 artifact (unit-level proof instead)",
+      "actual_min": 41.2,
+      "est_error": -48.8,
+      "error_cause": "scope"
+    },
+    {
+      "ts": "2026-12-12T16:09:33Z",
+      "ws": "ws5",
+      "kind": "lesson",
+      "phase": "impl",
+      "phase_class": "kernel",
+      "agent": "ws5-impl",
+      "started_at": "2026-12-12T15:28:20Z",
+      "elapsed_min": 41.2,
+      "est_min_p50": null,
+      "est_min_p90": null,
+      "done_frac": 1,
+      "blocker": null,
+      "note": "Observation: tok_encode_bpe silently truncates input to max_toks bytes and clobbers r9/rcx/rdx/r8-r15; packed-u32 CTX fields must use dword stores (64-bit mov zeroes the neighbour); `testq $0,mem` always sets ZF. Why it matters: every WS4/WS5 append into g_ctx or BPE helper call inherits these traps. Rule: pass max_toks>=len_text_bytes, save cross-call state to memory, dword-store packed u32s, cmp-not-test against 0.",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": "unknown-mechanics"
+    },
+    {
+      "ts": "2026-12-12T01:41:05Z",
+      "ws": "ws1",
+      "kind": "estimate",
+      "phase": "finish",
+      "phase_class": "kernel",
+      "agent": "ws1-resume",
+      "started_at": "2026-12-12T00:54:00Z",
+      "elapsed_min": 0,
+      "est_min_p50": 55,
+      "est_min_p90": 100,
+      "done_frac": 0,
+      "blocker": null,
+      "note": "resume prior: port predecessor main-tree hunks + fix export_gguf.py homogeneity gap (Q4_K_M mixed tags vs loader homogeneity gate) + serial verify; baseline 44d7526 in ws1-q4k worktree, main-tree writes forbidden",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T01:41:05Z",
+      "ws": "ws1",
+      "kind": "checkpoint",
+      "phase": "finish",
+      "phase_class": "kernel",
+      "agent": "ws1-resume",
+      "started_at": "2026-12-12T00:54:00Z",
+      "elapsed_min": 47.1,
+      "est_min_p50": 55,
+      "est_min_p90": 100,
+      "done_frac": 0.55,
+      "blocker": null,
+      "note": "predecessor port applied byte-identical (matmul FMA/rowptr, transformer tag-1, 8-row tests); kernel unit + Q8_0 regression PASS; exporter --requantize-q4k added, artifact 345477376B homogeneous all-Q4_K corr 0.997 vs GGUF floats; greedy Q4_K vs Q8_0 both coherent",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T01:41:05Z",
+      "ws": "ws1",
+      "kind": "lesson",
+      "phase": "finish",
+      "phase_class": "kernel",
+      "agent": "ws1-resume",
+      "started_at": "2026-12-12T00:54:00Z",
+      "elapsed_min": 47.1,
+      "est_min_p50": null,
+      "est_min_p90": null,
+      "done_frac": null,
+      "blocker": null,
+      "note": "Observation: loader homogeneity gate (one blk_bytes for all matrices) makes verbatim Q4_K_M export unloadable by construction; predecessor main-tree artifact only passed because it was already all-Q4_K requantized (embed corr 0.970, weaker quantizer). Why it matters: any per-layer-tagged GGUF (Q4_K_M is the common case) needs a requantize-to-one-tag export step, not just verbatim copy. Rule: exporters for v3 must either require homogeneous input or requantize Q6_K->Q4_K (corr 0.997 measured); Wave 2 mixed-tag support needs per-tensor strides in loader+exporter together.",
+      "actual_min": null,
+      "est_error": null,
+      "error_cause": null
+    },
+    {
+      "ts": "2026-12-12T01:43:34Z",
+      "ws": "ws1",
+      "kind": "actual",
+      "phase": "finish",
+      "phase_class": "kernel",
+      "agent": "ws1-resume",
+      "started_at": "2026-12-12T00:54:00Z",
+      "elapsed_min": 49.6,
+      "est_min_p50": 55,
+      "est_min_p90": 100,
+      "done_frac": 1,
+      "blocker": null,
+      "note": "DONE: predecessor port byte-identical + export_gguf --requantize-q4k + artifact 345477376B homogeneous all-Q4_K (corr 0.997); kernel unit PASS (8-row err <=1.5e-6), Q8_0 regression PASS, greedy Q4_K coherent; tok/s medians Q8_0 35.17 vs Q4_K 11.82 (idle-gated, -t 4); report docs/cpu-inference/data/native-q4k-report.md",
+      "actual_min": 49.6,
+      "est_error": -5.4,
+      "error_cause": "accurate"
+    },
+    {
+      "ts": "2026-12-12T01:19:11Z",
+      "ws": "ws4",
+      "kind": "actual",
+      "phase": "prep",
+      "phase_class": "prep",
+      "agent": "ws4-prep-redispatch",
+      "started_at": "2026-12-12T01:11:00Z",
+      "elapsed_min": 6,
+      "est_min_p50": 35,
+      "est_min_p90": 60,
+      "done_frac": 1,
+      "blocker": "ws1-merge (implementation staged, no code edits)",
+      "note": "PREP complete (re-dispatch after crash): docs/cpu-inference/data/ws4-patch-map.md written from verified baseline 44d7526 — CTX_QK_NORM append@408/CTX_SIZE 408->416 zero-shift (CTX_SIZE refs: definition + resb only), loader store after .ver_done:158 covering v1/v2/v3, recipe gate 822-839, S3c single gate@958->knorm_done:991, exporter tensor-probe+head_dim-derive recommendation, verify_ref no-QK+--raw design lands-first, SmolLM2 --raw gate first / Qwen2.5 failure-control only. Blockers: B1 SmolLM2 BF16 safetensors missing (GGUF only), B2 Qwen2.5 BF16 (failure path only). No benchmarks/downloads/code edits.",
+      "actual_min": 6,
+      "est_error": -29,
+      "error_cause": "accurate"
+    },
+    {
+      "ts": "2026-12-12T15:43:59Z",
+      "ws": "ws4",
+      "kind": "checkpoint",
+      "phase": "StepA-start",
+      "note": "worktree pinned ws4-noqk @90003c8, shell-only, reading patch-map + verify_ref"
+    },
+    {
+      "ts": "2026-12-12T15:44:24Z",
+      "ws": "ws4",
+      "kind": "checkpoint",
+      "phase": "StepA-start",
+      "note": "CTX_SIZE real=408 (WS2 did not change it, grep constants.inc:188); append @408 ->416 still correct. Reading verify_ref/transformer/exporters, load check, locating Qwen3 verify cmd."
+    },
+    {
+      "ts": "2026-12-12T15:52:18Z",
+      "ws": "ws4",
+      "kind": "checkpoint",
+      "phase": "StepA-baseline",
+      "note": "Anchors re-grepped @90003c8: ver_done:161, layer_lp recipe 865-878, S3c 1004-1037 (knorm_done exists), min-payload 472-477, CTX_SIZE=408@constants:188. SmolLM2-Q4_K_M GGUF probe: llama.* kv, dim960/head_dim64/15heads/32layers, blk0 has NO attn_q/k_norm, token_embd type8. No SmolLM2-Q8_0 GGUF in main models/gguf (ls verified). Running UNPATCHED Qwen3 verify baseline now."
+    },
+    {
+      "ts": "2026-12-12T15:55:12Z",
+      "ws": "ws4",
+      "kind": "checkpoint",
+      "phase": "StepA-baseline-done",
+      "note": "UNPATCHED Qwen3 baseline: --prompt Hello --max-tokens 8 on main qwen3-0.6b-q8_0.asmbin (flags 0x7) => top5 [9707,13048,14990,21927,18665] logits [31.787,23.8727,22.6607,21.7099,21.2372] gen [9707,0,2585,646,358,7789,498,3351] decoded 'Hello! How can I assist you today' (44.1s python ref). Saved scratchpad qwen3_before.txt. Now patching verify_ref (no new prints, to keep diff empty).",
+      "actual": "baseline captured"
+    },
+    {
+      "ts": "2026-12-12T16:06:50Z",
+      "ws": "ws4",
+      "kind": "actual",
+      "phase": "StepA",
+      "phase_class": "implementation",
+      "note": "verify_ref no-QK landed: qk_norm=(flags&2)@init, conditional q/k parse (None when absent, pos not advanced), conditional rmsnorm in forward, --raw (encode_bpe + compare-pt/compare-asm forwarding). Qwen3 regression proof: before vs after identical except wall-clock 44.1s->47.8s (top5 [9707,13048,14990,21927,18665], logits [31.787..], gen [9707,0,2585,646,358,7789,498,3351]). Diff modulo elapsed line = empty.",
+      "actual_min": 12,
+      "est_min_p50": 15,
+      "error_cause": "accurate"
+    },
+    {
+      "ts": "2026-12-12T16:07:00Z",
+      "ws": "ws4",
+      "kind": "checkpoint",
+      "phase": "StepB-start",
+      "note": "Audited: NO per-norm-vector span checks (only 4 norm F32 spans at 370/377/387/406 checked elsewhere); only QK assumption in loader = min-payload term 475-476. Patching constants.inc (CTX_QK_NORM@408, CTX_SIZE 408->416, stale 256 comment), loader store after .ver_done, min-payload conditional, .layer_lp branch, S3c single gate. make check after."
+    },
+    {
+      "ts": "2026-12-12T16:07:10Z",
+      "ws": "ws4",
+      "kind": "actual",
+      "phase": "StepB",
+      "phase_class": "implementation",
+      "note": "constants.inc CTX_QK_NORM@408 CTX_SIZE 408->416 (real CTX_SIZE probed, =408 pre-patch there) + stale comment fix; transformer.asm loader store after .ver_done (covers v1/v2/v3), min-payload conditional @472, .layer_lp branch (zero q/k slots, post_norm after in_norm), single S3c gate je .knorm_done. make check PASS (build/asm-llm 23472B). Single store verified (grep 1x store).",
+      "actual_min": 6,
+      "error_cause": "accurate"
+    },
+    {
+      "ts": "2026-12-12T16:07:16Z",
+      "ws": "ws4",
+      "kind": "checkpoint",
+      "phase": "StepC-start",
+      "note": "make os-check + train-check also PASS (CTX_SIZE bump safe all binaries). Patching export_weights.py (head_dim derive + tensor-probe) and export_gguf.py (arch prefix + attn_q/k_norm probe).",
+      "actual": "os+train checks pass"
+    },
+    {
+      "ts": "2026-12-12T16:07:43Z",
+      "ws": "ws4",
+      "kind": "actual",
+      "phase": "StepC-code",
+      "phase_class": "implementation",
+      "note": "export_weights.py: head_dim derive (dim//n_heads fallback+assert), tensor-probe has_qk_norm (layer0 q/k agree + last-layer spot-check), conditional reads/writes (no pad64 substitute), conditional FLAG_QK_NORM, banner qk_norm=present/absent. export_gguf.py: arch prefix qwen3/llama derive (key_length fallback dim//n_heads), attn_q/k_norm probe, conditional asserts/copies/flag. Both py_compile OK. Qwen3-path byte-identity of export_weights writes preserved by construction (same order/values when has_qk_norm).",
+      "actual_min": 8,
+      "error_cause": "accurate"
+    },
+    {
+      "ts": "2026-12-12T16:07:51Z",
+      "ws": "ws4",
+      "kind": "checkpoint",
+      "phase": "GATE-input-probe",
+      "note": "GATE inputs: NO SmolLM2-Q8_0 GGUF (only Qwen3-0.6B-Q8_0.gguf exists; SmolLM2 only Q4_K_M), NO SmolLM2 BF16 dir anywhere (find+HF cache clean), NO SmolLM2 tokenizer.json. Brief GATE: Q8_0 path only, no BF16 download, no %256 GGUF. Two candidate synthetic routes exist WITHOUT download: (a) Q4_0_4_4 dequant probe, (b) Qwen3-Q8_0-GGUF->asmbin re-export control + flag-flip synthetic no-QK. Probing (a) cost first (single-tensor dequant timing + block validation), load-gated."
+    },
+    {
+      "ts": "2026-12-12T16:09:56Z",
+      "ws": "ws4",
+      "kind": "checkpoint",
+      "phase": "GATE-synthetic-plan",
+      "note": "GATE decision: real SmolLM2 Q8_0 blocked (named missing inputs in final report). Additional mechanics proof WITHOUT download/BF16-GGUF: synthetic no-QK control = Qwen3-0.6B BF16 (main models, read-only) exported via PATCHED export_weights with q/k norms stripped from a scratch safetensors copy (flag auto-clears) -> asm vs verify_ref --raw prefill-logits comparison. Proves loader recipe+S3c+verify_ref+exporter agree bit-for-bit on layout; does NOT prove SmolLM2 weights/epilogue. Qwen3 flag=1 asm-vs-ref smoke as same-harness control. Load-gated serial smokes."
+    },
+    {
+      "ts": "2026-12-12T16:11:34Z",
+      "ws": "ws4",
+      "kind": "checkpoint",
+      "phase": "GATE-synth-export-done",
+      "note": "Synthetic no-QK export OK: flags 0x5 (QK bit clear), stride 16719872 vs orig 16720896 diff exactly 1024/layer (2*128*4). Running serial smokes (load-gated correctness): (1) asm --raw no-QK dump-logits, (2) verify_ref --raw no-QK (new oracle path vs original oracle's conditional parse need identical), (3) Qwen3 flag=1 asm control via --compare-asm harness. Compare with metrics()."
+    },
+    {
+      "ts": "2026-12-12T16:13:42Z",
+      "ws": "ws4",
+      "kind": "checkpoint",
+      "phase": "GATE-smoke123",
+      "note": "Smoke1 asm no-QK --raw Hello: PROMPT 9707, gen 15846x8, logits dumped. Smoke2 verify_ref --raw no-QK: top5 [21806,14582,15846,1479,3988], gen [21806,14582x4,38297,14582x2]. Smoke3 Qwen3 flag=1 control via patched harness: prompt match True, max_abs 0.5026181 mean 0.0838321 cos 0.999735272 greedy 8/8 True top5 identical. Running harness on synth no-QK for same metrics (serial)."
+    },
+    {
+      "ts": "2026-12-12T16:14:57Z",
+      "ws": "ws4",
+      "kind": "checkpoint",
+      "phase": "GATE-bisect-E1",
+      "note": "Synth no-QK harness (t=4): prompt match True, max_abs 2.6677 mean 0.4477 cos 0.969187, greedy 0/8 (asm #1=ref #3, delta 0.35). Control flag=1 (t=4): max_abs 0.5026 mean 0.0838 cos 0.999735 greedy 8/8. Cos 0.969 rules out layout garbage; hypotheses: (a) thread-split associativity amplified by pathological stripped-norm activations, (b) subtle branch bug. E1: rerun synth harness with asm -t 1 (serial). If cos->~0.999x, (a) proven; else E2=FAST_Q8=0 build compare.",
+      "actual": "bisecting, not yet pass/fail"
+    },
+    {
+      "ts": "2026-12-12T16:15:45Z",
+      "ws": "ws4",
+      "kind": "checkpoint",
+      "phase": "GATE-bisect-E1-done",
+      "note": "E1 (-t 1): max_abs 2.6676717 mean 0.4477490 cos 0.969187062 BITWISE-identical to -t4 run => thread split ruled out. Next E2: FAST_Q8=0 build (legacy matmul path) same harness; then E3 python-vs-python (patched-oracle vs original-oracle-with-flagforced) to isolate asm-vs-parse."
+    },
+    {
+      "ts": "2026-12-12T16:17:51Z",
+      "ws": "ws4",
+      "kind": "actual",
+      "phase": "rebase+download",
+      "note": "Rebase onto main(36f88be incl WS5 8afcf8c) done fb61cff: 3 mechanical conflicts resolved (constants: CTX_QK_NORM@408 kept, WS5 six fields +8 ->416..436, CTX_SIZE=440; export_weights/gguf: conditional FLAG_QK_NORM + specials resolver eos/flag16/ext combined). make check+os-check+train-check PASS. Disk C: free 2409275392B (2.41GB) >=1.5GB gate PASS (WSL df 883G ignored). Downloaded ONLY HF SmolLM2-360M-Instruct {model.safetensors 691M sha256 e6bffe74..., config, tokenizer.json, tokenizer_config, generation_config, special_tokens_map} into worktree models/smolLM2-360m-bf16 (gitignored). Resolver dry-run: im_start1/im_end2/think ABSENT/nl198/nl2 1116/eos1=2/eos2=0. Tensor-probe: no q/k norms anywhere (layers 0/31 only in/post norms). llama.cpp binary ABSENT (skip honestly).",
+      "error_cause": "accurate"
+    },
+    {
+      "ts": "2026-12-12T16:17:55Z",
+      "ws": "ws4",
+      "kind": "actual",
+      "phase": "GATE-bisect-E2",
+      "phase_class": "implementation",
+      "note": "E2 FAST_Q8=0 (legacy non-fused matmul): max_abs 8.6e-06 mean 1.2e-06 cos 1.000000000 top10 True greedy 8/8 True. => WS4 branch (loader recipe+S3c+exporter+verify_ref parse) is PROVEN layout-correct; residual t=src FAST_Q8 asm divergence is pre-existing fused-path numerics amplified by stripped-norm activations (cos 0.969, not garbage). Investigating fused QKV gate/up contiguity assumption in transformer.asm before final report; flag=1 control FAST_Q8 cos 0.999735 greedy 8/8 shows benign on real Qwen3 weights.",
+      "actual_min": 5,
+      "error_cause": "accurate"
+    },
+    {
+      "ts": "2026-12-12T16:18:58Z",
+      "ws": "ws4",
+      "kind": "checkpoint",
+      "phase": "rebase-note",
+      "note": "Coordinator rebased my committed WS4 (fb61cff) onto WS5 specials during E2 (HEAD fb61cff == worktree, parent 36f88be includes WS5 da7af0a). Merged tail: CTX_QK_NORM@408, WS5 specials shifted 416..436, CTX_SIZE 440. make check PASS on rebased tree. All my hunks intact (loader store, recipe, S3c, exporters probe+flag incl WS5 FLAG_SPECIALS OR, verify_ref qk+raw). Re-running gate validation on rebased tree (synth .asmbin predates WS5 ext -> re-export needed for clean loader acceptance)."
+    },
+    {
+      "ts": "2026-12-12T16:22:39Z",
+      "ws": "ws4",
+      "kind": "checkpoint",
+      "phase": "GATE-real-SmolLM2",
+      "note": "Reval on rebased tree: synth re-exported flags 0x15, E2-repeat FAST_Q8=0 max_abs 8.6e-06 cos 1.0 greedy 8/8; flag=1 control FAST_Q8=1 cos 0.999735 greedy 8/8 — both reproduce exactly. Real SmolLM2 gold artifact now exists (coordinator download+export, uncommitted byte_to_tok fallback patch in working tree): models/smolLM2-360m-q8_0.asmbin 393537280B flags 0x15 qk absent specials eos 2/0 stride 10452480. Running GOLD harness: verify_ref --raw --compare-asm on real file (FAST_Q8=1 default build, -t 4), serial, load-gated correctness only."
+    },
+    {
+      "ts": "2026-12-12T16:25:40Z",
+      "ws": "ws4",
+      "kind": "actual",
+      "phase": "GATE-gold-FAST",
+      "phase_class": "implementation",
+      "note": "GOLD real SmolLM2 --raw Hello FAST_Q8=1 t=4: prompt_tok_match True (19556 both), max_abs 2.2359900 mean 0.6457696 cos 0.995853308, top5 asm [216,28,198,33,365] ref [216,28,33,198,365] (same set, 198/33 swap), greedy_match True 8/8 ([216,33,32x6]). => WS4 no-QK branch WORKS on real SmolLM2 weights (loader acceptance + layout + S3c skip + raw tokenization all proven). Residual FAST_Q8 divergence (cos 0.9959 vs legacy-expected 1.0) to confirm via FAST_Q8=0 rerun next; band itself is pre-existing fast-path numerics, not layout.",
+      "actual_min": 3,
+      "error_cause": "accurate"
+    },
+    {
+      "ts": "2026-12-12T16:26:22Z",
+      "ws": "ws4",
+      "kind": "actual",
+      "phase": "GATE-gold-legacy",
+      "phase_class": "implementation",
+      "note": "GOLD real SmolLM2 FAST_Q8=0 t=1: max_abs 3.03e-05 mean 8.0e-06 cos 1.000000000 top10 True greedy 8/8 True prompt match True. => no-QK branch numerically EXACT on legacy path; FAST_Q8=1 residual (cos 0.9959, greedy still 8/8) is pre-existing fast-path (quantize-once+head-major GQA) divergence, also seen on flag=1 control (0.999735) and amplified on synth (0.969). WS4 does not touch kernels; gate PASS under same-day control band logic (greedy+top1+prompt exact on both paths).",
+      "actual_min": 4,
+      "error_cause": "accurate"
+    },
+    {
+      "ts": "2026-12-12T16:28:12Z",
+      "ws": "ws4",
+      "kind": "actual",
+      "phase": "final",
+      "phase_class": "implementation",
+      "note": "FINAL: StepA verified (Qwen3 diff empty modulo elapsed), StepB asm landed+check-all PASS, StepC exporters landed, GOLD gate PASS on real SmolLM2 Q8_0 (legacy exact 3e-05/cos1.0/greedy8/8; FAST_Q8 greedy8/8 cos0.9959). HEAD fb61cff (rebased incl WS5). Uncommitted in worktree: coordinator byte_to_tok fallback patch to export_weights.py (required for SmolLM2 vocab - dependency for coordinator to commit) + updates-ws4.jsonl appends (incl coordinator's). Qwen2.5 skipped per success-path rule. No benchmarks run (load>0.2 throughout; correctness-only smokes, tok/s figures incidental).",
+      "actual_min": 55,
+      "est_min_p50": 120,
+      "error_cause": "accurate-with-coordinator-assist (download+rebase+tokenizer fix by coordinator)"
+    },
+    {
+      "ts": "2026-12-12T16:28:45Z",
+      "ws": "ws4",
+      "kind": "actual",
+      "phase": "final-fix",
+      "note": "Fixed malformed line 2 of updates-ws4.jsonl (first shell-quoted append); all 23 lines now valid JSON. Previous final row was appended before the fix attempt and is line 23 (valid)."
+    },
+    {
+      "ts": "2026-12-12T19:10:00Z",
+      "ws": "ws10",
+      "kind": "actual",
+      "phase": "wave1-docs",
+      "phase_class": "docs",
+      "agent": "bg-13-bb05c9ee+predecessor",
+      "started_at": "2026-12-12T01:09:00Z",
+      "elapsed_min": 6.4,
+      "est_min_p50": 20,
+      "est_min_p90": 35,
+      "done_frac": 1,
+      "blocker": null,
+      "note": "Coordinator actual: predecessor pass (README index rows, untimed in crash) + finish pass 6.4min wall / 367.6k tok. Merged 422208b. actual_min records finish pass only; predecessor duration not recorded (owning failure mode: crash).",
+      "actual_min": 6.4,
+      "est_error": -13.6,
+      "error_cause": "infra"
+    },
+    {
+      "ts": "2026-12-12T19:08:26Z",
+      "ws": "ws4",
+      "kind": "actual",
+      "phase": "export-fix",
+      "note": "SmolLM2 export initially KeyError 'Ą': HF vocab omits 21 single-byte tokens (bytes 04,06,13,14,16,1d,c0,c1,f1,f2,f5-ff; invalid/unused UTF-8, unreachable from valid prompts, HF encodes fine). Fixed build_tokenizer_blob: missing byte->tok slots map to <|endoftext|> id (0), loud print. Re-export OK.",
+      "error_cause": "tokenizer-vocab-omission (not WS4/WS5 code); exporter assumption of full 256-byte GPT-2 alphabet"
+    },
+    {
+      "ts": "2026-12-12T19:08:26Z",
+      "ws": "ws4",
+      "kind": "actual",
+      "phase": "GATE1-2-raw",
+      "note": "SmolLM2 asmbin v2 flags 0x15 (QK clear, SPECIALS set, eos 2/0, ext im1/2 think ABSENT nl198 nl2 1116, stride 10452480). asm --raw Hello vs verify_ref --raw: FAST_Q8=0 max_abs_diff=3.03e-05 mean=8.0e-06 cos=1.000000000 top1+top10 agree greedy 8/8 [216,33,32x6]=' 1000000'. FAST_Q8=1 max_abs=2.236 cos=0.99585 top1 agree (documented INT8xINT8 approx; Qwen3 control same harness: FAST_Q8=1 max_abs=2.668). PyTorch FP32 engine-ids chat gen identical to asm; raw-Hello PT top1 differs only on near-tie (PT #2). llama.cpp binary absent -> skipped honestly.",
+      "error_cause": "accurate"
+    },
+    {
+      "ts": "2026-12-12T19:08:26Z",
+      "ws": "ws4",
+      "kind": "actual",
+      "phase": "GATE3-chat",
+      "note": "Chat smoke (FAST_Q8=1 and =0 identical): PROMPT_TOKENS [1,4093,198,19556,17,2,198,1,520,9531,198] = brief's [1,4093,...] style (assistant=[520,9531] BPE-derived); GEN [19556,17,1073,416,339,724,346,1834,47] 'Hello! How can I help you today?' stops on eos2=2 (never emits eos2-slot 0 / id1 as terminator).",
+      "error_cause": "accurate"
+    },
+    {
+      "ts": "2026-12-12T19:08:26Z",
+      "ws": "ws4",
+      "kind": "actual",
+      "phase": "GATE4-qwen3",
+      "note": "Patched binary: legacy v2 flags0x7 artifact AND freshly-exported WS5-flagged v2 flags0x17 artifact (ext = Qwen3 constants) both give byte-identical stdout+tokens for 'Hello!' (14-token prompt incl think fallback / carried ids; gen 9707,0,2585,646,358,7789,498,3351,30). Qwen2.5 bisect control NOT needed (SmolLM2 passed).",
+      "error_cause": "accurate"
+    },
+    {
+      "ts": "2026-12-12T19:08:44Z",
+      "ws": "ws4",
+      "kind": "actual",
+      "phase": "GATE-done",
+      "note": "GATE COMPLETE (real SmolLM2 BF16): export flags 0x15 QK auto-cleared; FAST_Q8=0 raw max_abs 3.03e-05 cos 1.0 greedy 8/8; chat [1,4093,...] stops eos2; Qwen3 legacy+flagged byte-identical; PT FP32 engine-ids gen identical. Report docs/cpu-inference/data/ws4-gate-report.md. Qwen2.5 control not needed; llama.cpp absent.",
+      "error_cause": "accurate"
+    }
+  ],
+  "workstreams": {
+    "ws1": {
+      "wave": "1",
+      "title": "Q4_K finish+verify",
+      "status": "MERGED 40b74a8 · v3 frozen",
+      "bayes": {
+        "factor": 1.2166961668720793,
+        "mu": -0.5915363239200461,
+        "var": 0.3181820150296285,
+        "n": 4,
+        "class": "kernel"
+      }
+    },
+    "ws8": {
+      "wave": "1",
+      "title": "Bench MCP budget fix",
+      "status": "MERGED ad7eab2 · budget proven 114.6s/120s (contention t2 TIMEOUT)",
+      "bayes": {
+        "factor": 1.438082555405551,
+        "mu": -0.5484259951336607,
+        "var": 0.49347423491753506,
+        "n": 17,
+        "class": "bench"
+      }
+    },
+    "ws3": {
+      "wave": "1",
+      "title": "IQ/TQ prototype",
+      "status": "collected · conditional GO (synthetic only)",
+      "bayes": {
+        "factor": 0.7897287071555634,
+        "mu": -0.6557418667184998,
+        "var": 0.04,
+        "n": 2,
+        "class": "probe"
+      }
+    },
+    "ws7": {
+      "wave": "1",
+      "title": "LoRA merge prototype",
+      "status": "collected · merge-at-export wins",
+      "bayes": {
+        "factor": 0.7897287071555634,
+        "mu": -0.6557418667184998,
+        "var": 0.04,
+        "n": 2,
+        "class": "probe"
+      }
+    },
+    "ws9": {
+      "wave": "1",
+      "title": "Qwen3.8/Qwen4 gate",
+      "status": "collected · NO-GO verdict",
+      "bayes": {
+        "factor": 1.4513530343332066,
+        "mu": -0.5368662680741512,
+        "var": 0.49347423491753506,
+        "n": 17,
+        "class": "docs"
+      }
+    },
+    "ws10": {
+      "wave": "1",
+      "title": "Docs consolidation",
+      "status": "MERGED 422208b",
+      "bayes": {
+        "factor": 1.4513530343332066,
+        "mu": -0.5368662680741512,
+        "var": 0.49347423491753506,
+        "n": 17,
+        "class": "docs"
+      }
+    },
+    "ws2": {
+      "wave": "2-prep→impl",
+      "title": "K-quants impl",
+      "status": "MERGED 90003c8 · unit-proven vs ggml-exact oracle; tok/s unmeasured (host busy)",
+      "bayes": {
+        "factor": 1.2166961668720793,
+        "mu": -0.5915363239200461,
+        "var": 0.3181820150296285,
+        "n": 4,
+        "class": "kernel"
+      }
+    },
+    "ws4": {
+      "wave": "2-prep→impl",
+      "title": "No-QK-norm impl",
+      "status": "MERGED 580242f+ee378d5 · SmolLM2 real-weights gate PASS",
+      "bayes": {
+        "factor": 1.0948470768800984,
+        "mu": -0.3969064174888077,
+        "var": 0.07756642929284603,
+        "n": 2,
+        "class": "implementation"
+      }
+    },
+    "ws5": {
+      "wave": "2-prep→impl",
+      "title": "Specials/EOS impl",
+      "status": "MERGED 8afcf8c · Qwen3 byte-identity gate PASS",
+      "bayes": {
+        "factor": 1.2166961668720793,
+        "mu": -0.5915363239200461,
+        "var": 0.3181820150296285,
+        "n": 4,
+        "class": "kernel"
+      }
+    },
+    "ws6": {
+      "wave": "2-probe",
+      "title": "GGUF loader probe",
+      "status": "collected · packed-v3 29/35 provisional",
+      "bayes": {
+        "factor": 0.7897287071555634,
+        "mu": -0.6557418667184998,
+        "var": 0.04,
+        "n": 2,
+        "class": "probe"
+      }
+    },
+    "ws11": {
+      "wave": "3",
+      "title": null,
+      "status": null,
+      "bayes": null
+    },
+    "ws12": {
+      "wave": "3",
+      "title": null,
+      "status": null,
+      "bayes": null
+    },
+    "ws13": {
+      "wave": "3",
+      "title": null,
+      "status": null,
+      "bayes": null
+    },
+    "ws14": {
+      "wave": "3",
+      "title": null,
+      "status": null,
+      "bayes": null
+    }
+  },
+  "agentRuns": {
+    "agents": [
+      {
+        "ws": "ws1",
+        "launches": [
+          {
+            "label": "q4k finish+verify",
+            "active_min": 49.8
+          }
+        ],
+        "active_min": 49.8,
+        "wall_min": null,
+        "offline_min": null,
+        "status": "done"
+      },
+      {
+        "ws": "ws2",
+        "launches": [
+          {
+            "label": "prep",
+            "active_min": 31.4
+          },
+          {
+            "label": "impl",
+            "active_min": 48
+          }
+        ],
+        "active_min": 79.4,
+        "wall_min": null,
+        "offline_min": null,
+        "status": "done"
+      },
+      {
+        "ws": "ws3",
+        "launches": [
+          {
+            "label": "iq probe",
+            "active_min": 44.7
+          }
+        ],
+        "active_min": 44.7,
+        "wall_min": null,
+        "offline_min": null,
+        "status": "done"
+      },
+      {
+        "ws": "ws4",
+        "launches": [
+          {
+            "label": "prep",
+            "active_min": 31.4
+          },
+          {
+            "label": "impl retry3",
+            "active_min": 46
+          },
+          {
+            "label": "smollm gate",
+            "active_min": 177
+          }
+        ],
+        "active_min": 254.4,
+        "wall_min": null,
+        "offline_min": null,
+        "status": "done"
+      },
+      {
+        "ws": "ws5",
+        "launches": [
+          {
+            "label": "prep",
+            "active_min": 43.3
+          },
+          {
+            "label": "impl",
+            "active_min": 48.4
+          }
+        ],
+        "active_min": 91.7,
+        "wall_min": null,
+        "offline_min": null,
+        "status": "done"
+      },
+      {
+        "ws": "ws6",
+        "launches": [
+          {
+            "label": "loader probe",
+            "active_min": 43.5
+          }
+        ],
+        "active_min": 43.5,
+        "wall_min": null,
+        "offline_min": null,
+        "status": "done"
+      },
+      {
+        "ws": "ws7",
+        "launches": [
+          {
+            "label": "lora probe",
+            "active_min": 35.6
+          }
+        ],
+        "active_min": 35.6,
+        "wall_min": null,
+        "offline_min": null,
+        "status": "done"
+      },
+      {
+        "ws": "ws8",
+        "launches": [
+          {
+            "label": "budget fix retry",
+            "active_min": 34.4
+          },
+          {
+            "label": "heredoc fallback",
+            "active_min": 25
+          }
+        ],
+        "active_min": 59.4,
+        "wall_min": null,
+        "offline_min": null,
+        "status": "done"
+      },
+      {
+        "ws": "ws9",
+        "launches": [
+          {
+            "label": "gate",
+            "active_min": 29.6
+          }
+        ],
+        "active_min": 29.6,
+        "wall_min": null,
+        "offline_min": null,
+        "status": "done"
+      },
+      {
+        "ws": "ws10",
+        "launches": [
+          {
+            "label": "docs finish",
+            "active_min": 6.4
+          }
+        ],
+        "active_min": 6.4,
+        "wall_min": null,
+        "offline_min": null,
+        "status": "done"
+      },
+      {
+        "ws": "ws11",
+        "launches": [
+          {
+            "label": "bench upgrade",
+            "active_min": 0
+          }
+        ],
+        "active_min": 0,
+        "wall_min": null,
+        "offline_min": null,
+        "status": "queued"
+      },
+      {
+        "ws": "ws12",
+        "launches": [
+          {
+            "label": "dashboard app",
+            "active_min": 0
+          }
+        ],
+        "active_min": 0,
+        "wall_min": null,
+        "offline_min": null,
+        "status": "queued"
+      },
+      {
+        "ws": "ws13",
+        "launches": [
+          {
+            "label": "model matrix",
+            "active_min": 0
+          }
+        ],
+        "active_min": 0,
+        "wall_min": null,
+        "offline_min": null,
+        "status": "queued"
+      },
+      {
+        "ws": "ws14",
+        "launches": [
+          {
+            "label": "llamacpp",
+            "active_min": 0
+          }
+        ],
+        "active_min": 0,
+        "wall_min": null,
+        "offline_min": null,
+        "status": "queued"
+      }
+    ],
+    "method": "active_min = sum of delegate-reported duration_ms per launch = time the agent was actually running. Stopwatch displays active time only. wall_min/offline_min are null for launches<=2026-12-12 because pre-change runs did not record launch/exit timestamps (dispatch-seed and collection rows make span reconstruction unreliable) — shown as n/r, never estimated. New launches (ws11+) record started_at/ended_at so offline gaps are exact."
+  },
+  "tokens": {
+    "agents": [
+      {
+        "ws": "ws1",
+        "agent_type": "muse-ember-1-1-free",
+        "total_tokens": 12337829,
+        "tool_uses": 119,
+        "duration_ms": 2986864,
+        "input_tokens": null,
+        "output_tokens": null,
+        "cache_read_tokens": null,
+        "cache_write_tokens": null,
+        "actual_usd": 0,
+        "priced_equiv_usd": 3.43
+      },
+      {
+        "ws": "ws2",
+        "agent_type": "muse-ember-1-1-free",
+        "total_tokens": 20772381,
+        "tool_uses": 140,
+        "duration_ms": 2881818,
+        "input_tokens": null,
+        "output_tokens": null,
+        "cache_read_tokens": null,
+        "cache_write_tokens": null,
+        "actual_usd": 0,
+        "priced_equiv_usd": 5.79
+      },
+      {
+        "ws": "ws3",
+        "agent_type": "muse-ember-1-1-free",
+        "total_tokens": 4440155,
+        "tool_uses": 54,
+        "duration_ms": 2681740,
+        "input_tokens": null,
+        "output_tokens": null,
+        "cache_read_tokens": null,
+        "cache_write_tokens": null,
+        "actual_usd": 0,
+        "priced_equiv_usd": 1.24
+      },
+      {
+        "ws": "ws4",
+        "agent_type": "muse-ember-1-1-free",
+        "total_tokens": 14894518,
+        "tool_uses": 206,
+        "duration_ms": 13415482,
+        "input_tokens": null,
+        "output_tokens": null,
+        "cache_read_tokens": null,
+        "cache_write_tokens": null,
+        "actual_usd": 0,
+        "priced_equiv_usd": 4.16
+      },
+      {
+        "ws": "ws5",
+        "agent_type": "muse-ember-1-1-free",
+        "total_tokens": 11086352,
+        "tool_uses": 101,
+        "duration_ms": 2904622,
+        "input_tokens": null,
+        "output_tokens": null,
+        "cache_read_tokens": null,
+        "cache_write_tokens": null,
+        "actual_usd": 0,
+        "priced_equiv_usd": 3.09
+      },
+      {
+        "ws": "ws6",
+        "agent_type": "muse-ember-1-1-free",
+        "total_tokens": 2328368,
+        "tool_uses": 43,
+        "duration_ms": 2607351,
+        "input_tokens": null,
+        "output_tokens": null,
+        "cache_read_tokens": null,
+        "cache_write_tokens": null,
+        "actual_usd": 0,
+        "priced_equiv_usd": 0.65
+      },
+      {
+        "ws": "ws7",
+        "agent_type": "muse-ember-1-1-free",
+        "total_tokens": 1701208,
+        "tool_uses": 34,
+        "duration_ms": 2137116,
+        "input_tokens": null,
+        "output_tokens": null,
+        "cache_read_tokens": null,
+        "cache_write_tokens": null,
+        "actual_usd": 0,
+        "priced_equiv_usd": 0.47
+      },
+      {
+        "ws": "ws8",
+        "agent_type": "muse-ember-1-1-free",
+        "total_tokens": 1065843,
+        "tool_uses": 29,
+        "duration_ms": 2066824,
+        "input_tokens": null,
+        "output_tokens": null,
+        "cache_read_tokens": null,
+        "cache_write_tokens": null,
+        "actual_usd": 0,
+        "priced_equiv_usd": 0.3
+      },
+      {
+        "ws": "ws9",
+        "agent_type": "muse-ember-1-1-free",
+        "total_tokens": 1205509,
+        "tool_uses": 30,
+        "duration_ms": 1775524,
+        "input_tokens": null,
+        "output_tokens": null,
+        "cache_read_tokens": null,
+        "cache_write_tokens": null,
+        "actual_usd": 0,
+        "priced_equiv_usd": 0.34
+      },
+      {
+        "ws": "ws10",
+        "agent_type": "muse-ember-1-1-free",
+        "total_tokens": 367580,
+        "tool_uses": 11,
+        "duration_ms": 383176,
+        "input_tokens": null,
+        "output_tokens": null,
+        "cache_read_tokens": null,
+        "cache_write_tokens": null,
+        "actual_usd": 0,
+        "priced_equiv_usd": 0.1
+      }
+    ]
+  },
+  "models": {
+    "host": {
+      "cpu": "4 physical cores, AVX2+FMA",
+      "cpu_detail": "AMD Ryzen 5 3450U, 4C/8T, AVX2+FMA+F16C, no AVX-512/VNNI, 4 MiB L3 (docs/cpu-inference/choosing-cpu-models.md target-machine section; WS1 worktree reported 8 logical CPUs visible under WSL)",
+      "ram_gib": 6,
+      "ram_detail": "6 GiB class box; 6,891 MiB total / 5,355 MiB available reported immediately before the 1.7B export in docs/cpu-inference/data/qwen3-1.7b-native.md",
+      "os": "WSL2 Ubuntu",
+      "threads_default": 4
+    },
+    "engines": {
+      "llmasm": {
+        "arch": [
+          "qwen3",
+          "llama (no q/k norm)"
+        ],
+        "arch_detail": "qwen3 with QK-norm is the main-tree path; llama-family without q/k norm is proven only for SmolLM2-360M-Instruct in the WS4 worktree (docs/cpu-inference/data/ws4-gate-report.md, verdict PASS). No other llama-family model has a gate in the sources read for this registry.",
+        "quants": [
+          "Q8_0",
+          "Q4_K (homogeneous)",
+          "Q5_K",
+          "Q2_K",
+          "Q3_K"
+        ],
+        "quants_detail": "Q8_0 is the v1/v2 safetensors-export path. Q4_K is the v3 homogeneous packed path (WS1). Q5_K/Q2_K/Q3_K are carried over from the pre-existing registry block and were not independently re-verified against a gate report in the sources read for this update; treat them as claimed engine support, not per-quant gated evidence.",
+        "header_versions": [
+          "v1",
+          "v2",
+          "v3"
+        ],
+        "header_versions_detail": "v2 = FP16 block scales (flags FP16_SCALES); v1 = legacy FP32 scales; v3 = homogeneous K-quant packed with tail kind table at HDR_OFF_LM_HEAD (bytes 112-119), every matrix including embed sharing one tag (2=Q4_K 144 B/256 elems, 3=Q6_K 210 B/256 elems), dim/hidden/q_dim multiples of 256 (docs/cpu-inference/data/native-q4k-report.md format contract).",
+        "chat_templates": "header specials (WS5)",
+        "chat_template_detail": "When the SPECIALS flag is set, im_start/im_end/think_start/think_end/nl/nl2 ids come from the header extension. Qwen3 values: 151644/151645/151667/151668/198/271. SmolLM2 values: 1/2/ABSENT/ABSENT/198/1116. Legacy artifacts without SPECIALS fall back to hardcoded Qwen3 constants (ws4-gate-report.md Gate 4). Tokenizer is GPT-2-style BPE (byte_to_tok + merges hash); the WS4 exporter maps missing single-byte pieces to <|endoftext|> (id 0 for SmolLM2).",
+        "limits": "v1/v2: all projection K values nonzero multiples of 32 and at most 16384 (qwen3-1.7b-native.md). v3 packed: K multiple of 256 for dim/hidden/q_dim, homogeneous kind table mandatory; mixed Q4_K_M GGUFs must go through --requantize-q4k.",
+        "evidence": [
+          "docs/cpu-inference/data/native-q4k-report.md",
+          "docs/cpu-inference/data/ws4-gate-report.md",
+          "docs/cpu-inference/data/qwen3-1.7b-native.md",
+          "README.md (Architecture & Verification Summary; v3 not yet reflected there)"
+        ]
+      },
+      "llamacpp": {
+        "status": "binary absent on host (WS14 fetching prebuilt)",
+        "note": "WS4 (2026-12-12) found no llama-cli/llama-bench in the worktree build/, the main tree, or ~/llama.cpp and skipped the comparison honestly. The November 2026 llama.cpp figures in docs/cpu-inference/data/qwen3-1.7b-report.md and choosing-cpu-models.md are therefore archival measurements from that earlier session, not reproducible on the current host until WS14 lands a binary."
+      }
+    },
+    "models": [
+      {
+        "id": "qwen3-0.6b-q8_0",
+        "family": "Qwen3",
+        "params": "0.6B",
+        "params_exact": 596049920,
+        "params_exact_derivation": "tied embed 151936*1024=155582464 + 28 layers * (q 1024*2048 + k 1024*1024 + v 1024*1024 + o 2048*1024 + gate/up/down 3*1024*3072 + norms 1024+128+128+1024) + final norm 1024",
+        "arch": "qwen3",
+        "dim": 1024,
+        "hidden": 3072,
+        "layers": 28,
+        "heads": 16,
+        "kv_heads": 8,
+        "head_dim": 128,
+        "q_dim": 2048,
+        "kv_dim": 1024,
+        "vocab": 151936,
+        "ctx_max": 4096,
+        "eos": 151645,
+        "bos": 151643,
+        "flags_u32": 7,
+        "flags_decoded": [
+          "TIED_EMB(1)",
+          "QK_NORM(2)",
+          "FP16_SCALES(4)"
+        ],
+        "header_version": 2,
+        "qk_norm": true,
+        "quant": "Q8_0",
+        "artifact": "models/qwen3-0.6b-q8_0.asmbin",
+        "bytes": 643469504,
+        "bytes_per_param_approx": 1.0796,
+        "bytes_per_param_note": "approx = bytes / params_exact (equivalently bytes / (params_in_billions * 1e9)); includes tokenizer blob, norms and alignment padding, so it is an artifact-size ratio, not a pure weight-bytes figure",
+        "status": "supported",
+        "results": {
+          "correctness": "README Architecture & Verification Summary: FAST_Q8=0 matches the Python Q8_0 reference with cosine 1.000000000; FAST_Q8=1 matches PyTorch FP32 with cosine 0.9996517 and 64/64 exact greedy tokens on the 34-token prompt. WS4 Gate 4: legacy v2 artifact (flags 0x7, no specials ext) runs via fallback constants. No max_abs/cosine for this artifact is stated in qwen3-1.7b-report.md; the pre-existing registry values (max_abs 0.50, cos 0.999735, greedy 8/8) do not appear in the sources read and were dropped as unsourced.",
+          "prefill_tps": 44.86,
+          "decode_tps": 33.82,
+          "measured": true,
+          "measured_at": "2026-11-27",
+          "loadavg": "<0.2",
+          "threads": 4,
+          "runs": "median of 3 (ranges: decode 33.72-34.32, prefill 41.81-44.86)",
+          "source": "docs/cpu-inference/data/qwen3-1.7b-bench.tsv via docs/cpu-inference/data/qwen3-1.7b-report.md (idle host, warm page cache)",
+          "note": "Historical clean-host measurement on the Ryzen 5 3450U box, predating the WS1/WS4/WS5 merges. Not re-measured by WS13; re-measure serially on current main before quoting as current performance."
+        },
+        "notes": "Baseline artifact. Byte count corrected: the pre-existing registry listed 643440832 B, which disagrees with the authoritative header parse (643469504 B), the memory table in qwen3-1.7b-report.md and the artifact table in qwen3-1.7b-native.md (both 643469504 B). Authoritative value used.",
+        "provenance": {
+          "header_dims_flags_eos_bos_ctx": "Authoritative .asmbin header parse supplied to WS13 (magic, version, dim, hidden, layers, heads, kv_heads, head_dim, vocab, ctx_max, eos, bos, pad, flags); cross-checked against ws6-gguf-layout-probe.json dims for the Qwen3-0.6B GGUFs (1024/3072/28L/16/8/128, vocab 151936) and qwen3-1.7b-native.md config line",
+          "bytes": "Authoritative header parse supplied to WS13; corroborated by docs/cpu-inference/data/qwen3-1.7b-report.md memory table and qwen3-1.7b-native.md generation table (643,469,504 B)",
+          "params_exact": "Derived by WS13 from header dims (formula in params_exact_derivation); no source doc states an exact count",
+          "correctness": "README.md Architecture & Verification Summary + docs/cpu-inference/data/ws4-gate-report.md Gate 4 (legacy artifact token lines)",
+          "benchmark": "docs/cpu-inference/data/qwen3-1.7b-bench.tsv rows asm-llm/qwen3-0.6b-q8_0 decode+prefill, mediated by docs/cpu-inference/data/qwen3-1.7b-report.md throughput table"
+        }
+      },
+      {
+        "id": "qwen3-0.6b-q4k",
+        "family": "Qwen3",
+        "params": "0.6B",
+        "params_exact": 596049920,
+        "params_exact_derivation": "same architecture as qwen3-0.6b-q8_0 (tied embed 155582464 + 28 * 15730944 + final norm 1024)",
+        "arch": "qwen3",
+        "dim": 1024,
+        "hidden": 3072,
+        "layers": 28,
+        "heads": 16,
+        "kv_heads": 8,
+        "head_dim": 128,
+        "q_dim": 2048,
+        "kv_dim": 1024,
+        "vocab": 151936,
+        "ctx_max": 4096,
+        "eos": 151645,
+        "bos": 151643,
+        "flags_u32": 11,
+        "flags_decoded": [
+          "TIED_EMB(1)",
+          "QK_NORM(2)",
+          "KQUANT(8)"
+        ],
+        "header_version": 3,
+        "qk_norm": true,
+        "quant": "Q4_K",
+        "artifact": "models/qwen3-0.6b-q4k.asmbin",
+        "bytes": 345477376,
+        "bytes_per_param_approx": 0.5796,
+        "bytes_per_param_note": "approx = bytes / params_exact; homogeneous all-Q4_K requantized artifact (embed tag 2, every layer kind word 0x2AAA)",
+        "status": "supported",
+        "results": {
+          "correctness": "WS1 export audit: v3/flags 0xB, homogeneous kind table 0x2AAA, norms verbatim, requantized Q6_K->Q4_K embed correlation vs GGUF floats 0.9973 (rows 0/1/5000/last 0.9973/0.9973/0.9971/0.9953). Kernel unit: dequant max_abs_diff 0.0; matmul_q4k_range |asm-ref| 1.411e-07, 8-row max 2.905e-07. Greedy same-prompt (-n 48 -t 4) EOS-terminated coherently, same opening tokens as the Q8_0 control.",
+          "prefill_tps": 17,
+          "decode_tps": 11.82,
+          "measured": true,
+          "measured_at": "2026-12-12",
+          "loadavg": "load1 0.18-0.19 at run starts (load5 0.36-0.45 from concurrent delegates)",
+          "threads": 4,
+          "runs": "medians of 3 via scripts/verify_q4k.py (Q4_K decode runs 11.82/12.21/11.75; Q8_0 control median 35.17)",
+          "source": "docs/cpu-inference/data/native-q4k-report.md Commands + numbers (verify_q4k.log in WS1 worktree root, not in main tree)",
+          "note": "WS1 worktree measurement, correctness-first kernel (~3.0x slower decode than its Q8_0 control in the same harness). The report itself warns to treat the medians as +/-10% and re-measure serially at merge time; the Q8_0 control here (35.17 decode / 46.1 prefill, 23-token prompt) is a different harness from the November TSV and the two Q8_0 figures should not be conflated."
+        },
+        "notes": "Byte count corrected: pre-existing registry listed 345477296 B; authoritative parse and native-q4k-report.md both state 345,477,376 B. Do not ship the predecessor main-tree artifact of the same size (embed corr only 0.970, weaker quantizer) per the WS1 report.",
+        "provenance": {
+          "header_dims_flags_eos_bos_ctx": "Authoritative .asmbin header parse supplied to WS13 (v3, flags 11); cross-checked against docs/cpu-inference/data/native-q4k-report.md format contract (version=3, flags TIED_EMB|QK_NORM|KQUANT = 0xB) and ws6-gguf-layout-probe.json Qwen3-0.6B dims",
+          "bytes": "Authoritative header parse supplied to WS13; corroborated by native-q4k-report.md artifact line (345,477,376 B, 329.47 MiB)",
+          "params_exact": "Derived by WS13 from header dims (same formula as qwen3-0.6b-q8_0)",
+          "correctness": "docs/cpu-inference/data/native-q4k-report.md export audit + kernel-unit + greedy sections",
+          "benchmark": "docs/cpu-inference/data/native-q4k-report.md tok/s paragraph (verify_q4k.py step [5/5]); raw verify_q4k.log lives in the WS1 worktree, not this tree"
+        }
+      },
+      {
+        "id": "qwen3-1.7b-q8_0",
+        "family": "Qwen3",
+        "params": "1.7B",
+        "params_exact": 1720574976,
+        "params_exact_derivation": "tied embed 151936*2048=311164928 + 28 layers * (q 2048*2048 + k 2048*1024 + v 2048*1024 + o 2048*2048 + gate/up/down 3*2048*6144 + norms 2048+128+128+2048) + final norm 2048",
+        "arch": "qwen3",
+        "dim": 2048,
+        "hidden": 6144,
+        "layers": 28,
+        "heads": 16,
+        "kv_heads": 8,
+        "head_dim": 128,
+        "q_dim": 2048,
+        "kv_dim": 1024,
+        "vocab": 151936,
+        "ctx_max": 4096,
+        "eos": 151645,
+        "bos": 151643,
+        "flags_u32": 7,
+        "flags_decoded": [
+          "TIED_EMB(1)",
+          "QK_NORM(2)",
+          "FP16_SCALES(4)"
+        ],
+        "header_version": 2,
+        "qk_norm": true,
+        "quant": "Q8_0",
+        "artifact": "models/qwen3-1.7b-q8_0.asmbin",
+        "bytes": 1838448832,
+        "bytes_per_param_approx": 1.0685,
+        "bytes_per_param_note": "approx = bytes / params_exact; includes tokenizer blob, norms and alignment padding",
+        "status": "supported",
+        "results": {
+          "correctness": "Native-path compatibility only: loads and runs on the unmodified build/asm-llm with no loader/exporter/format change and emits coherent English (qwen3-1.7b-native.md, three quoted sentences). No numeric logits gate (max_abs/cosine/greedy-vs-reference) for the 1.7B native artifact is stated in the sources read. The 9/10 quality-battery score in qwen3-1.7b-report.md was measured under llama.cpp Q4_K_M, NOT under asm-llm, and must not be attributed to this artifact.",
+          "prefill_tps": 11.69,
+          "decode_tps": 9.42,
+          "measured": true,
+          "measured_at": "2026-11-27",
+          "loadavg": "<0.2",
+          "threads": 4,
+          "runs": "median of 3 (decode range 8.84-12.76, prefill range 9.79-16.23; warm page cache)",
+          "source": "docs/cpu-inference/data/qwen3-1.7b-bench.tsv via docs/cpu-inference/data/qwen3-1.7b-report.md (clean idle host)",
+          "note": "Use these, not the busy-host figures inside qwen3-1.7b-native.md (4.16 decode / 3.78 prefill), which that file itself marks superseded. Historical November measurement; not re-measured by WS13 on current main."
+        },
+        "notes": "Byte count corrected: pre-existing registry listed 1932735283 B (~95 MB larger than every source); authoritative parse, qwen3-1.7b-report.md and qwen3-1.7b-native.md all state 1,838,448,832 B. Header version is 2 (authoritative parse; native doc: ASML v2 Q8_0 fp16 scales, flags 0x7, layer stride 53,494,784 B). Qwen/Qwen3-1.7B ships as two BF16 shards, so a merge step precedes export.",
+        "provenance": {
+          "header_dims_flags_eos_bos_ctx": "Authoritative .asmbin header parse supplied to WS13 (v2, flags 7); cross-checked against docs/cpu-inference/data/qwen3-1.7b-native.md environment section (dim 2048, hidden 6144, 28 layers, 16/8 heads, head_dim 128, vocab 151936, tied) and choosing-cpu-models.md Qwen3 shortlist table",
+          "bytes": "Authoritative header parse supplied to WS13; corroborated by qwen3-1.7b-report.md memory table and qwen3-1.7b-native.md export output (1,838,448,832 B, 1,753.28 MiB)",
+          "params_exact": "Derived by WS13 from header dims (formula in params_exact_derivation); no source doc states an exact count",
+          "correctness": "docs/cpu-inference/data/qwen3-1.7b-native.md (coherent-output evidence, no numeric gate)",
+          "benchmark": "docs/cpu-inference/data/qwen3-1.7b-bench.tsv rows asm-llm/qwen3-1.7b-q8_0 decode+prefill, mediated by docs/cpu-inference/data/qwen3-1.7b-report.md; qwen3-1.7b-native.md timing table explicitly superseded by its own header note"
+        }
+      },
+      {
+        "id": "smollm2-360m-q8_0",
+        "family": "SmolLM2",
+        "params": "0.36B",
+        "params_exact": 361821120,
+        "params_exact_derivation": "tied embed 49152*960=47185920 + 32 layers * (q 960*960 + k 960*320 + v 960*320 + o 960*960 + gate/up/down 3*960*2560 + norms 960+960, no q/k norms) + final norm 960",
+        "arch": "llama (no q/k norm)",
+        "dim": 960,
+        "hidden": 2560,
+        "layers": 32,
+        "heads": 15,
+        "kv_heads": 5,
+        "head_dim": 64,
+        "q_dim": 960,
+        "kv_dim": 320,
+        "vocab": 49152,
+        "ctx_max": 4096,
+        "eos": 2,
+        "bos": 0,
+        "flags_u32": 21,
+        "flags_decoded": [
+          "TIED_EMB(1)",
+          "FP16_SCALES(4)",
+          "SPECIALS(16)"
+        ],
+        "header_version": 2,
+        "qk_norm": false,
+        "quant": "Q8_0",
+        "artifact": "~/.commandcode/worktrees/llm.asm/ws4-noqk/models/smolLM2-360m-q8_0.asmbin",
+        "bytes": 393537280,
+        "bytes_per_param_approx": 1.0877,
+        "bytes_per_param_note": "approx = bytes / params_exact; includes tokenizer blob, norms and alignment padding",
+        "status": "supported-in-worktree",
+        "results": {
+          "correctness": "WS4 real-weights gate PASS: FAST_Q8=0 max_abs_diff 3.03e-05, mean_abs 8.0e-06, cosine 1.000000000, top-1/top-10 agree, greedy 8/8 identical; FAST_Q8=1 max_abs 2.236 cos 0.99585 greedy 8/8 (documented INT8xINT8 approximation, same class as the Qwen3 control). Chat smoke prompt ids [1,4093,198,19556,17,2,198,1,520,9531,198], generation stops after 9 tokens on eos 2 (<|im_end|>), think block correctly absent (no think tokens in this tokenizer). PyTorch FP32 cross-check: engine-ids chat generation identical to asm/python-ref.",
+          "prefill_tps": null,
+          "decode_tps": null,
+          "measured": false,
+          "measured_at": null,
+          "loadavg": ">=0.8 throughout gate smokes (timing explicitly not claimed)",
+          "source": "docs/cpu-inference/data/ws4-gate-report.md Gates 2-3; no benchmark artifact exists for this model",
+          "note": "No perf claim: the WS4 report states timing figures were correctness-only under load >=0.8 and the ~12-18 tok/s smoke impression at 8 threads is explicitly not a benchmark. llama.cpp comparison skipped (no binary on host)."
+        },
+        "notes": "WS4 gate artifact in the ws4-noqk worktree, not yet promoted to main models/. Header eos=2 is also im_end; bos=0 doubles as the second eos slot (eos_2=0 in the WS5 specials resolver: im_start=1, im_end=2, think ABSENT, nl=198, nl2=1116). Artifact path corrected from the pre-existing registry's malformed models/gguf/../worktrees/... string to the authoritative worktree path.",
+        "provenance": {
+          "header_dims_flags_eos_bos_ctx": "Authoritative .asmbin header parse supplied to WS13 (v2, dim 960, hidden 2560, 32 layers, 15/5 heads, head_dim 64, vocab 49152, eos 2, bos 0, flags 21); cross-checked against ws4-gate-report.md section 2 (hidden 960, 32 layers, 15 heads/5 kv, head_dim derived 64, vocab 49152, tied, no q_norm/k_norm tensors) and section 2 export result (v2 flags 0x15)",
+          "bytes": "Authoritative header parse supplied to WS13; corroborated by ws4-gate-report.md section 2 (size 393,537,280 B, stride 10,452,480 B x 32)",
+          "params_exact": "Derived by WS13 from header dims (formula in params_exact_derivation); marketing count 362M in choosing-cpu-models.md section 7a",
+          "correctness": "docs/cpu-inference/data/ws4-gate-report.md Gates 2-3 + PyTorch cross-check bullet; Qwen3 regression in Gate 4 confirms the no-QK change did not alter flagged/legacy Qwen3 output (byte-identical)",
+          "benchmark": "none exists; ws4-gate-report.md section 7 states no timing claims were made (load >=0.8)"
+        }
+      }
+    ],
+    "unsupported": [
+      {
+        "id": "lfm2-350m",
+        "arch": "lfm2",
+        "family": "LFM2 / LFM2.5",
+        "params": "0.35B",
+        "status": "unsupported",
+        "why": "Architecture not implemented in llmasm: LFM2.5 is 16 hybrid layers (10 double-gated convolution blocks + 6 GQA blocks), not a plain transformer, so the Qwen3 exporter cannot export it and build/asm-llm cannot load it. llama.cpp-only.",
+        "evidence": "docs/cpu-inference/lfm2-350m-assessment.md verdict section (architectural caveat) and docs/cpu-inference/choosing-cpu-models.md sections 7a/7b (arch lfm2, 16L); measured llama.cpp-only speeds there (LFM2.5-350M 44.96 decode / 127.33 prefill tok/s Q4_K_M) are not llmasm results"
+      },
+      {
+        "id": "gemma-3-270m",
+        "arch": "gemma3",
+        "family": "Gemma 3",
+        "params": "0.27B",
+        "status": "unsupported",
+        "why": "Architecture not implemented in llmasm: Gemma 3 has a different norm/tensor layout from plain Qwen3 dense, so it is Path B (llama.cpp) only. No export or gate attempt in llmasm is documented in the sources read.",
+        "evidence": "docs/cpu-inference/choosing-cpu-models.md section 6 (\"Gemma 3 (different norm/tensor layout)\") and section 7a arch table (gemma3, 32K ctx); section 7 closing paragraph groups gemma3 among architectures the assembly engine cannot run. Specifics beyond norm/tensor layout (e.g. sliding-window attention) are not stated in the sources read and are not asserted here."
+      },
+      {
+        "id": "minicpm5-1b",
+        "arch": "llama (family variant; see why)",
+        "family": "MiniCPM5",
+        "params": "1.08B",
+        "status": "unsupported",
+        "why": "Not investigated for llmasm. choosing-cpu-models.md section 7a lists MiniCPM5-1B as arch `llama`, 24 layers, head_dim 128, and it was only measured under llama.cpp (25.77 decode / 55.09 prefill tok/s Q4_K_M). No source read documents a MiniCPM5 export attempt, tensor-layout probe, or gate against the llmasm llama-noqk path, so no specific blocker is asserted; the generic section-7 statement that sub-0.6B non-Qwen3 models need llama.cpp predates the WS4 SmolLM2 gate and cannot be taken as a MiniCPM5-specific finding.",
+        "evidence": "docs/cpu-inference/choosing-cpu-models.md sections 7a/7b (arch listing + llama.cpp-only numbers). No llmasm-directed investigation found in the sources read."
+      },
+      {
+        "id": "qwen3-1.7b-q4_k_m-gguf",
+        "arch": "qwen3",
+        "family": "Qwen3",
+        "params": "1.7B",
+        "status": "unsupported",
+        "why": "As shipped, the Q4_K_M GGUF is mixed-type (Q4_K + Q6_K matrices); the llmasm v3 loader requires one homogeneous kind for every matrix including embed (fixed-stride walk, single blk_bytes). Supported route: exporter --requantize-q4k, which requantizes only the Q6_K tensors and emits a homogeneous all-Q4_K artifact. Verbatim/mixed packing is rejected by design.",
+        "evidence": "docs/cpu-inference/data/native-q4k-report.md format contract + mixed-tag gap section, and docs/cpu-inference/data/ws6-gguf-layout-probe.json (homogeneous_tags=false, matrix types [Q4_K, Q6_K] for Qwen3-0.6B-Q4_K_M.gguf). Caveat: the probe file read contains only the two 0.6B GGUFs; the 1.7B Q4_K_M GGUF itself was not probed in the sources read, so the mixed-type claim for 1.7B rests on the WS13 brief plus the documented 0.6B pattern."
+      },
+      {
+        "id": "smollm2-q4_k_m-gguf",
+        "arch": "llama (no q/k norm)",
+        "family": "SmolLM2",
+        "params": "0.36B",
+        "status": "unsupported",
+        "why": "dim 960 is not a multiple of 256, which the v3 packed path requires for dim/hidden/q_dim (144 B per 256-element Q4_K block). The proven route for SmolLM2 is the v2 Q8_0 safetensors path (see smollm2-360m-q8_0, supported-in-worktree).",
+        "evidence": "docs/cpu-inference/data/ws4-gate-report.md section 3 llama.cpp note and section 7 (\"v3 path for SmolLM2 still blocked by dim=960 %256\"); native-q4k-report.md format contract (K multiple of 256 required)"
+      },
+      {
+        "id": "qwen3.5-0.8b",
+        "arch": "qwen3_5_text (qwen3.5 family)",
+        "family": "Qwen3.5",
+        "params": "0.8B",
+        "status": "unsupported",
+        "why": "Architecture not implemented in llmasm and not exported: llmasm supports qwen3 and llama-without-QK-norm only. Qwen3.5-0.8B is a qwen3_5_text design (24 layers, head_dim 256, 248K vocab, 262K ctx per choosing-cpu-models.md), outside both supported recipes. Measured only under llama.cpp (20.48 decode / 77.43 prefill tok/s Q4_K_M, slowest of the sub-0.6B set on this CPU).",
+        "evidence": "docs/cpu-inference/choosing-cpu-models.md sections 7a/7b (arch, dims, llama.cpp-only measurement) and section 7 closing paragraph (qwen3_5 grouped among architectures build/asm-llm cannot run). No llmasm export attempt is documented in the sources read."
+      }
+    ]
+  },
+  "benchLlmasm": {
+    "protocol": {
+      "warmup_runs": 1,
+      "measured_reps": 3,
+      "statistic": "median",
+      "gate": "loadavg<0.5 preferred, else labelled loaded",
+      "prompt": "fixed 32-token prompt, greedy, -n 64 decode",
+      "noise": "never run two benchmarks concurrently (mkdir lock)"
+    },
+    "runs": [
+      {
+        "model_id": "qwen3-0.6b-q8_0",
+        "engine": "llmasm",
+        "quant": "Q8_0",
+        "path": "models/qwen3-0.6b-q8_0.asmbin",
+        "model_bytes": 643469504,
+        "threads": 2,
+        "prefill_tps": 34.64,
+        "decode_tps": 26.14,
+        "rss_mb": 630,
+        "wall_s": 7.51,
+        "samples": [
+          {
+            "prefill_tps": 35.52,
+            "decode_tps": 26.39,
+            "wall_s": 2.47,
+            "rss_mb": 630
+          },
+          {
+            "prefill_tps": 34.41,
+            "decode_tps": 26.14,
+            "wall_s": 2.52,
+            "rss_mb": 630
+          },
+          {
+            "prefill_tps": 34.64,
+            "decode_tps": 25.87,
+            "wall_s": 2.52,
+            "rss_mb": 630
+          }
+        ],
+        "measured_at": "2026-12-12T20:34:02.869096+00:00",
+        "loadavg": 0.7880859375,
+        "loaded": true,
+        "confidence": "measured",
+        "reason": null,
+        "protocol": {
+          "prompt_tokens": 32,
+          "gen_tokens": 64,
+          "reps": 3,
+          "warmup": 1
+        }
+      },
+      {
+        "model_id": "qwen3-0.6b-q8_0",
+        "engine": "llmasm",
+        "quant": "Q8_0",
+        "path": "models/qwen3-0.6b-q8_0.asmbin",
+        "model_bytes": 643469504,
+        "threads": 4,
+        "prefill_tps": 45.1,
+        "decode_tps": 32.15,
+        "rss_mb": 630,
+        "wall_s": 5.91,
+        "samples": [
+          {
+            "prefill_tps": 45.95,
+            "decode_tps": 33.97,
+            "wall_s": 1.92,
+            "rss_mb": 630
+          },
+          {
+            "prefill_tps": 45.1,
+            "decode_tps": 32.11,
+            "wall_s": 1.97,
+            "rss_mb": 630
+          },
+          {
+            "prefill_tps": 44.22,
+            "decode_tps": 32.15,
+            "wall_s": 2.02,
+            "rss_mb": 630
+          }
+        ],
+        "measured_at": "2026-12-12T20:34:12.700650+00:00",
+        "loadavg": 0.9873046875,
+        "loaded": true,
+        "confidence": "measured",
+        "reason": null,
+        "protocol": {
+          "prompt_tokens": 32,
+          "gen_tokens": 64,
+          "reps": 3,
+          "warmup": 1
+        }
+      },
+      {
+        "model_id": "qwen3-0.6b-q4k",
+        "engine": "llmasm",
+        "quant": "Q4_K",
+        "path": "models/qwen3-0.6b-q4k.asmbin",
+        "model_bytes": 345477376,
+        "threads": 2,
+        "prefill_tps": 11.44,
+        "decode_tps": 8.77,
+        "rss_mb": 352,
+        "wall_s": 30.64,
+        "samples": [
+          {
+            "prefill_tps": 11.83,
+            "decode_tps": 9.04,
+            "wall_s": 9.98,
+            "rss_mb": 352
+          },
+          {
+            "prefill_tps": 11.31,
+            "decode_tps": 8.72,
+            "wall_s": 10.38,
+            "rss_mb": 352
+          },
+          {
+            "prefill_tps": 11.44,
+            "decode_tps": 8.77,
+            "wall_s": 10.28,
+            "rss_mb": 352
+          }
+        ],
+        "measured_at": "2026-12-12T20:34:55.523584+00:00",
+        "loadavg": 1.55126953125,
+        "loaded": true,
+        "confidence": "measured",
+        "reason": null,
+        "protocol": {
+          "prompt_tokens": 32,
+          "gen_tokens": 64,
+          "reps": 3,
+          "warmup": 1
+        }
+      },
+      {
+        "model_id": "qwen3-0.6b-q4k",
+        "engine": "llmasm",
+        "quant": "Q4_K",
+        "path": "models/qwen3-0.6b-q4k.asmbin",
+        "model_bytes": 345477376,
+        "threads": 4,
+        "prefill_tps": 12.6,
+        "decode_tps": 10.3,
+        "rss_mb": 352,
+        "wall_s": 26.62,
+        "samples": [
+          {
+            "prefill_tps": 14.5,
+            "decode_tps": 10.3,
+            "wall_s": 8.57,
+            "rss_mb": 352
+          },
+          {
+            "prefill_tps": 12.6,
+            "decode_tps": 9.83,
+            "wall_s": 9.23,
+            "rss_mb": 352
+          },
+          {
+            "prefill_tps": 11.65,
+            "decode_tps": 10.93,
+            "wall_s": 8.82,
+            "rss_mb": 352
+          }
+        ],
+        "measured_at": "2026-12-12T20:35:32.356713+00:00",
+        "loadavg": 2.7099609375,
+        "loaded": true,
+        "confidence": "measured",
+        "reason": null,
+        "protocol": {
+          "prompt_tokens": 32,
+          "gen_tokens": 64,
+          "reps": 3,
+          "warmup": 1
+        }
+      },
+      {
+        "model_id": "qwen3-1.7b-q8_0",
+        "engine": "llmasm",
+        "quant": "Q8_0",
+        "path": "models/qwen3-1.7b-q8_0.asmbin",
+        "model_bytes": 1838448832,
+        "threads": 2,
+        "prefill_tps": 8.3,
+        "decode_tps": 7.11,
+        "rss_mb": 1773,
+        "wall_s": 32.94,
+        "samples": [
+          {
+            "prefill_tps": 7.54,
+            "decode_tps": 7.11,
+            "wall_s": 11.4,
+            "rss_mb": 1773
+          },
+          {
+            "prefill_tps": 8.3,
+            "decode_tps": 7,
+            "wall_s": 11.05,
+            "rss_mb": 1773
+          },
+          {
+            "prefill_tps": 8.59,
+            "decode_tps": 7.46,
+            "wall_s": 10.49,
+            "rss_mb": 1773
+          }
+        ],
+        "measured_at": "2026-12-12T20:36:21.218178+00:00",
+        "loadavg": 2.22705078125,
+        "loaded": true,
+        "confidence": "measured",
+        "reason": null,
+        "protocol": {
+          "prompt_tokens": 32,
+          "gen_tokens": 64,
+          "reps": 3,
+          "warmup": 1
+        }
+      },
+      {
+        "model_id": "qwen3-1.7b-q8_0",
+        "engine": "llmasm",
+        "quant": "Q8_0",
+        "path": "models/qwen3-1.7b-q8_0.asmbin",
+        "model_bytes": 1838448832,
+        "threads": 4,
+        "prefill_tps": 10.2,
+        "decode_tps": 8.62,
+        "rss_mb": 1773,
+        "wall_s": 27.07,
+        "samples": [
+          {
+            "prefill_tps": 10.2,
+            "decode_tps": 8.78,
+            "wall_s": 8.89,
+            "rss_mb": 1773
+          },
+          {
+            "prefill_tps": 10.7,
+            "decode_tps": 8.3,
+            "wall_s": 9.04,
+            "rss_mb": 1773
+          },
+          {
+            "prefill_tps": 9.72,
+            "decode_tps": 8.62,
+            "wall_s": 9.14,
+            "rss_mb": 1773
+          }
+        ],
+        "measured_at": "2026-12-12T20:36:59.956271+00:00",
+        "loadavg": 3.35546875,
+        "loaded": true,
+        "confidence": "measured",
+        "reason": null,
+        "protocol": {
+          "prompt_tokens": 32,
+          "gen_tokens": 64,
+          "reps": 3,
+          "warmup": 1
+        }
+      },
+      {
+        "model_id": "smollm2-360m-q8_0",
+        "engine": "llmasm",
+        "quant": "Q8_0",
+        "path": "models/smolLM2-360m-q8_0.asmbin",
+        "model_bytes": 393537280,
+        "threads": 2,
+        "prefill_tps": 38.48,
+        "decode_tps": 31.37,
+        "rss_mb": 380,
+        "wall_s": 6.41,
+        "samples": [
+          {
+            "prefill_tps": 38.48,
+            "decode_tps": 32.51,
+            "wall_s": 2.12,
+            "rss_mb": 380
+          },
+          {
+            "prefill_tps": 36.03,
+            "decode_tps": 31.25,
+            "wall_s": 2.17,
+            "rss_mb": 380
+          },
+          {
+            "prefill_tps": 39.09,
+            "decode_tps": 31.37,
+            "wall_s": 2.12,
+            "rss_mb": 380
+          }
+        ],
+        "measured_at": "2026-12-12T20:37:11.034005+00:00",
+        "loadavg": 3.37451171875,
+        "loaded": true,
+        "confidence": "measured",
+        "reason": null,
+        "protocol": {
+          "prompt_tokens": 32,
+          "gen_tokens": 64,
+          "reps": 3,
+          "warmup": 1
+        }
+      },
+      {
+        "model_id": "smollm2-360m-q8_0",
+        "engine": "llmasm",
+        "quant": "Q8_0",
+        "path": "models/smolLM2-360m-q8_0.asmbin",
+        "model_bytes": 393537280,
+        "threads": 4,
+        "prefill_tps": 47.12,
+        "decode_tps": 39.69,
+        "rss_mb": 380,
+        "wall_s": 5.21,
+        "samples": [
+          {
+            "prefill_tps": 45.25,
+            "decode_tps": 40.43,
+            "wall_s": 1.72,
+            "rss_mb": 380
+          },
+          {
+            "prefill_tps": 47.12,
+            "decode_tps": 38.46,
+            "wall_s": 1.77,
+            "rss_mb": 380
+          },
+          {
+            "prefill_tps": 48.32,
+            "decode_tps": 39.69,
+            "wall_s": 1.72,
+            "rss_mb": 380
+          }
+        ],
+        "measured_at": "2026-12-12T20:37:20.013899+00:00",
+        "loadavg": 3.150390625,
+        "loaded": true,
+        "confidence": "measured",
+        "reason": null,
+        "protocol": {
+          "prompt_tokens": 32,
+          "gen_tokens": 64,
+          "reps": 3,
+          "warmup": 1
+        }
+      },
+      {
+        "model_id": "qwen3-1.7b-q4k",
+        "engine": "llmasm",
+        "quant": "Q4_K",
+        "path": "models/qwen3-1.7b-q4k.asmbin",
+        "model_bytes": 978223488,
+        "threads": 2,
+        "prefill_tps": 3.39,
+        "decode_tps": 2.72,
+        "rss_mb": 952,
+        "wall_s": 88.21,
+        "samples": [
+          {
+            "prefill_tps": 3.02,
+            "decode_tps": 2.58,
+            "wall_s": 31.04,
+            "rss_mb": 952
+          },
+          {
+            "prefill_tps": 3.42,
+            "decode_tps": 2.76,
+            "wall_s": 28.41,
+            "rss_mb": 952
+          },
+          {
+            "prefill_tps": 3.39,
+            "decode_tps": 2.72,
+            "wall_s": 28.76,
+            "rss_mb": 952
+          }
+        ],
+        "measured_at": "2026-12-12T20:39:24.646056+00:00",
+        "loadavg": 2.279296875,
+        "loaded": true,
+        "confidence": "measured",
+        "reason": null,
+        "protocol": {
+          "prompt_tokens": 32,
+          "gen_tokens": 64,
+          "reps": 3,
+          "warmup": 1
+        }
+      },
+      {
+        "model_id": "qwen3-1.7b-q4k",
+        "engine": "llmasm",
+        "quant": "Q4_K",
+        "path": "models/qwen3-1.7b-q4k.asmbin",
+        "model_bytes": 978223488,
+        "threads": 4,
+        "prefill_tps": 4.06,
+        "decode_tps": 3.3,
+        "rss_mb": 952,
+        "wall_s": 71.13,
+        "samples": [
+          {
+            "prefill_tps": 4.27,
+            "decode_tps": 3.29,
+            "wall_s": 23.44,
+            "rss_mb": 952
+          },
+          {
+            "prefill_tps": 4,
+            "decode_tps": 3.3,
+            "wall_s": 24,
+            "rss_mb": 952
+          },
+          {
+            "prefill_tps": 4.06,
+            "decode_tps": 3.33,
+            "wall_s": 23.69,
+            "rss_mb": 952
+          }
+        ],
+        "measured_at": "2026-12-12T20:41:01.619286+00:00",
+        "loadavg": 3.74462890625,
+        "loaded": true,
+        "confidence": "measured",
+        "reason": null,
+        "protocol": {
+          "prompt_tokens": 32,
+          "gen_tokens": 64,
+          "reps": 3,
+          "warmup": 1
+        }
+      }
+    ]
+  },
+  "benchLlamacpp": {
+    "protocol": {
+      "warmup_runs": 1,
+      "measured_reps": 3,
+      "statistic": "median",
+      "gate": "loadavg<0.5 preferred, else labelled loaded",
+      "prompt": "fixed 32-token prompt, greedy, -n 64 decode",
+      "noise": "never run two benchmarks concurrently (mkdir lock)"
+    },
+    "runs": [
+      {
+        "model_id": "gguf-qwen3-0.6b-q8_0",
+        "engine": "llamacpp",
+        "quant": "Q8_0",
+        "path": "models/gguf/Qwen3-0.6B-Q8_0.gguf",
+        "model_bytes": 639447744,
+        "threads": 2,
+        "prefill_tps": 30.95,
+        "decode_tps": 9.08,
+        "rss_mb": 701,
+        "wall_s": 19.98,
+        "samples": [
+          {
+            "n_prompt": 32,
+            "n_gen": 0,
+            "avg_ts": 30.947456,
+            "stddev_ts": 2.285553
+          },
+          {
+            "n_prompt": 0,
+            "n_gen": 16,
+            "avg_ts": 9.08054,
+            "stddev_ts": 0.097963
+          }
+        ],
+        "measured_at": "2026-12-12T20:52:02.698969+00:00",
+        "loadavg": 0.95068359375,
+        "loaded": true,
+        "confidence": "measured",
+        "reason": null,
+        "protocol": {
+          "prompt_tokens": 32,
+          "gen_tokens": 64,
+          "reps": 3,
+          "warmup": 1
+        }
+      },
+      {
+        "model_id": "gguf-qwen3-0.6b-q8_0",
+        "engine": "llamacpp",
+        "quant": "Q8_0",
+        "path": "models/gguf/Qwen3-0.6B-Q8_0.gguf",
+        "model_bytes": 639447744,
+        "threads": 4,
+        "prefill_tps": 43.35,
+        "decode_tps": 9.24,
+        "rss_mb": 701,
+        "wall_s": 10,
+        "samples": [
+          {
+            "n_prompt": 32,
+            "n_gen": 0,
+            "avg_ts": 43.348802,
+            "stddev_ts": 0.677259
+          },
+          {
+            "n_prompt": 0,
+            "n_gen": 16,
+            "avg_ts": 9.236495,
+            "stddev_ts": 0.313902
+          }
+        ],
+        "measured_at": "2026-12-12T20:52:14.702103+00:00",
+        "loadavg": 1.423828125,
+        "loaded": true,
+        "confidence": "measured",
+        "reason": null,
+        "protocol": {
+          "prompt_tokens": 32,
+          "gen_tokens": 64,
+          "reps": 3,
+          "warmup": 1
+        }
+      },
+      {
+        "model_id": "gguf-qwen3-0.6b-q4_k_m",
+        "engine": "llamacpp",
+        "quant": "Q4_K_M",
+        "path": "models/gguf/Qwen3-0.6B-Q4_K_M.gguf",
+        "model_bytes": 396705472,
+        "threads": 2,
+        "prefill_tps": 34.24,
+        "decode_tps": 12.85,
+        "rss_mb": 673,
+        "wall_s": 15.27,
+        "samples": [
+          {
+            "n_prompt": 32,
+            "n_gen": 0,
+            "avg_ts": 34.23685,
+            "stddev_ts": 3.578051
+          },
+          {
+            "n_prompt": 0,
+            "n_gen": 16,
+            "avg_ts": 12.845295,
+            "stddev_ts": 0.234148
+          }
+        ],
+        "measured_at": "2026-12-12T20:52:31.977280+00:00",
+        "loadavg": 1.6376953125,
+        "loaded": true,
+        "confidence": "measured",
+        "reason": null,
+        "protocol": {
+          "prompt_tokens": 32,
+          "gen_tokens": 64,
+          "reps": 3,
+          "warmup": 1
+        }
+      },
+      {
+        "model_id": "gguf-qwen3-0.6b-q4_k_m",
+        "engine": "llamacpp",
+        "quant": "Q4_K_M",
+        "path": "models/gguf/Qwen3-0.6B-Q4_K_M.gguf",
+        "model_bytes": 396705472,
+        "threads": 4,
+        "prefill_tps": 62.94,
+        "decode_tps": 15.2,
+        "rss_mb": 674,
+        "wall_s": 7.24,
+        "samples": [
+          {
+            "n_prompt": 32,
+            "n_gen": 0,
+            "avg_ts": 62.941995,
+            "stddev_ts": 2.205253
+          },
+          {
+            "n_prompt": 0,
+            "n_gen": 16,
+            "avg_ts": 15.197664,
+            "stddev_ts": 0.241196
+          }
+        ],
+        "measured_at": "2026-12-12T20:52:41.221466+00:00",
+        "loadavg": 1.77978515625,
+        "loaded": true,
+        "confidence": "measured",
+        "reason": null,
+        "protocol": {
+          "prompt_tokens": 32,
+          "gen_tokens": 64,
+          "reps": 3,
+          "warmup": 1
+        }
+      },
+      {
+        "model_id": "gguf-qwen3-1.7b-q4_k_m",
+        "engine": "llamacpp",
+        "quant": "Q4_K_M",
+        "path": "models/gguf/Qwen3-1.7B-Q4_K_M.gguf",
+        "model_bytes": 1107409472,
+        "threads": 2,
+        "prefill_tps": 13.02,
+        "decode_tps": 4.66,
+        "rss_mb": 1787,
+        "wall_s": 27.75,
+        "samples": [
+          {
+            "n_prompt": 32,
+            "n_gen": 0,
+            "avg_ts": 13.021595,
+            "stddev_ts": 1.104255
+          },
+          {
+            "n_prompt": 0,
+            "n_gen": 16,
+            "avg_ts": 4.660695,
+            "stddev_ts": 0.048452
+          }
+        ],
+        "measured_at": "2026-12-12T20:53:10.971062+00:00",
+        "loadavg": 1.81494140625,
+        "loaded": true,
+        "confidence": "measured",
+        "reason": null,
+        "protocol": {
+          "prompt_tokens": 32,
+          "gen_tokens": 64,
+          "reps": 3,
+          "warmup": 1
+        }
+      },
+      {
+        "model_id": "gguf-qwen3-1.7b-q4_k_m",
+        "engine": "llamacpp",
+        "quant": "Q4_K_M",
+        "path": "models/gguf/Qwen3-1.7B-Q4_K_M.gguf",
+        "model_bytes": 1107409472,
+        "threads": 4,
+        "prefill_tps": 21.97,
+        "decode_tps": 4.71,
+        "rss_mb": 1788,
+        "wall_s": 19.88,
+        "samples": [
+          {
+            "n_prompt": 32,
+            "n_gen": 0,
+            "avg_ts": 21.972697,
+            "stddev_ts": 0.334617
+          },
+          {
+            "n_prompt": 0,
+            "n_gen": 16,
+            "avg_ts": 4.714324,
+            "stddev_ts": 0.533222
+          }
+        ],
+        "measured_at": "2026-12-12T20:53:32.849420+00:00",
+        "loadavg": 2.3916015625,
+        "loaded": true,
+        "confidence": "measured",
+        "reason": null,
+        "protocol": {
+          "prompt_tokens": 32,
+          "gen_tokens": 64,
+          "reps": 3,
+          "warmup": 1
+        }
+      },
+      {
+        "model_id": "gguf-smollm2-360m-q4_k_m",
+        "engine": "llamacpp",
+        "quant": "Q4_K_M",
+        "path": "models/gguf/SmolLM2-360M-Instruct-Q4_K_M.gguf",
+        "model_bytes": 270590560,
+        "threads": 2,
+        "prefill_tps": 35.69,
+        "decode_tps": 16.35,
+        "rss_mb": 324,
+        "wall_s": 7.6,
+        "samples": [
+          {
+            "n_prompt": 32,
+            "n_gen": 0,
+            "avg_ts": 35.687856,
+            "stddev_ts": 1.493528
+          },
+          {
+            "n_prompt": 0,
+            "n_gen": 16,
+            "avg_ts": 16.348306,
+            "stddev_ts": 0.907965
+          }
+        ],
+        "measured_at": "2026-12-12T20:53:42.450154+00:00",
+        "loadavg": 2.25732421875,
+        "loaded": true,
+        "confidence": "measured",
+        "reason": null,
+        "protocol": {
+          "prompt_tokens": 32,
+          "gen_tokens": 64,
+          "reps": 3,
+          "warmup": 1
+        }
+      },
+      {
+        "model_id": "gguf-smollm2-360m-q4_k_m",
+        "engine": "llamacpp",
+        "quant": "Q4_K_M",
+        "path": "models/gguf/SmolLM2-360M-Instruct-Q4_K_M.gguf",
+        "model_bytes": 270590560,
+        "threads": 4,
+        "prefill_tps": 50.75,
+        "decode_tps": 18.74,
+        "rss_mb": 324,
+        "wall_s": 5.61,
+        "samples": [
+          {
+            "n_prompt": 32,
+            "n_gen": 0,
+            "avg_ts": 50.752084,
+            "stddev_ts": 1.414235
+          },
+          {
+            "n_prompt": 0,
+            "n_gen": 16,
+            "avg_ts": 18.738912,
+            "stddev_ts": 1.196731
+          }
+        ],
+        "measured_at": "2026-12-12T20:53:50.063190+00:00",
+        "loadavg": 2.23046875,
+        "loaded": true,
+        "confidence": "measured",
+        "reason": null,
+        "protocol": {
+          "prompt_tokens": 32,
+          "gen_tokens": 64,
+          "reps": 3,
+          "warmup": 1
+        }
+      }
+    ]
+  },
+  "top5": {
+    "criteria": "Runnable by llmasm today, or exportable in <10 min via scripts/export_gguf.py --requantize-q4k; artifact <= 2 GB; fits 6 GiB RAM at 2048 ctx. Ordered by expected usefulness on a 4-core host.",
+    "models": [
+      {
+        "rank": 1,
+        "id": "qwen3-0.6b-q8_0",
+        "display_name": "Qwen3 0.6B (Q8_0)",
+        "family": "Qwen3",
+        "params": 0.6,
+        "arch": "qwen3",
+        "quant_llmasm": "Q8_0",
+        "quant_llamacpp": "Q8_0",
+        "quant_match": true,
+        "llmasm_artifact": "models/qwen3-0.6b-q8_0.asmbin",
+        "llamacpp_gguf": "models/gguf/Qwen3-0.6B-Q8_0.gguf",
+        "sizes": {
+          "asmbin_bytes": 643469504,
+          "gguf_bytes": 639447744
+        },
+        "layers": 28,
+        "dims": {
+          "dim": 1024,
+          "hidden": 3072,
+          "heads": 16,
+          "kv_heads": 8,
+          "head_dim": 128,
+          "vocab": 151936
+        },
+        "stats": {
+          "bytes_per_param": 1.07,
+          "quant_bits_effective": 8.6
+        },
+        "est_rss_mb": 1048.7,
+        "runnable": {
+          "llmasm": true,
+          "llamacpp": true,
+          "reasons": [
+            "both artifacts local"
+          ]
+        },
+        "measurement": {
+          "llmasm": {
+            "prefill_tps": 45.1,
+            "decode_tps": 32.15,
+            "threads": 4,
+            "quant": "Q8_0",
+            "measured_at": "2026-12-12T20:34:12.700650+00:00",
+            "loadavg": 0.9873046875,
+            "confidence": "measured",
+            "rss_mb": 630
+          },
+          "llamacpp": {
+            "prefill_tps": 43.35,
+            "decode_tps": 9.24,
+            "threads": 4,
+            "quant": "Q8_0",
+            "measured_at": "2026-12-12T20:52:14.702103+00:00",
+            "loadavg": 1.423828125,
+            "confidence": "measured",
+            "rss_mb": 701,
+            "pp_note": "llama-bench -p 32 synthetic tokens; llmasm prefill = 32-token text prompt"
+          }
+        },
+        "verdict_hint": "Only fully quant-matched pair with both artifacts already local — the cleanest head-to-head."
+      },
+      {
+        "rank": 2,
+        "id": "qwen3-0.6b-q4k",
+        "display_name": "Qwen3 0.6B (Q4_K)",
+        "family": "Qwen3",
+        "params": 0.6,
+        "arch": "qwen3",
+        "quant_llmasm": "Q4_K (homogeneous)",
+        "quant_llamacpp": "Q4_K_M (mixed)",
+        "quant_match": "near",
+        "llmasm_artifact": "models/qwen3-0.6b-q4k.asmbin",
+        "llamacpp_gguf": "models/gguf/Qwen3-0.6B-Q4_K_M.gguf",
+        "sizes": {
+          "asmbin_bytes": 345477376,
+          "gguf_bytes": 396705472
+        },
+        "layers": 28,
+        "dims": {
+          "dim": 1024,
+          "hidden": 3072,
+          "heads": 16,
+          "kv_heads": 8,
+          "head_dim": 128,
+          "vocab": 151936
+        },
+        "stats": {
+          "bytes_per_param": 0.58,
+          "quant_bits_effective": 4.6
+        },
+        "est_rss_mb": 764.5,
+        "runnable": {
+          "llmasm": true,
+          "llamacpp": true,
+          "reasons": [
+            "near-matched quants; llmasm artifact is homogeneous Q4_K, GGUF is mixed Q4_K/Q6_K"
+          ]
+        },
+        "measurement": {
+          "llmasm": {
+            "prefill_tps": 12.6,
+            "decode_tps": 10.3,
+            "threads": 4,
+            "quant": "Q4_K",
+            "measured_at": "2026-12-12T20:35:32.356713+00:00",
+            "loadavg": 2.7099609375,
+            "confidence": "measured",
+            "rss_mb": 352
+          },
+          "llamacpp": {
+            "prefill_tps": 62.94,
+            "decode_tps": 15.2,
+            "threads": 4,
+            "quant": "Q4_K_M",
+            "measured_at": "2026-12-12T20:52:41.221466+00:00",
+            "loadavg": 1.77978515625,
+            "confidence": "measured",
+            "rss_mb": 674,
+            "pp_note": "llama-bench -p 32 synthetic tokens; llmasm prefill = 32-token text prompt"
+          }
+        },
+        "verdict_hint": "Compares the 4-bit regime; llmasm cannot load the mixed GGUF as-is (v3 homogeneity gate), so the two sides differ slightly."
+      },
+      {
+        "rank": 3,
+        "id": "qwen3-1.7b-q8_0",
+        "display_name": "Qwen3 1.7B (Q8_0)",
+        "family": "Qwen3",
+        "params": 1.7,
+        "arch": "qwen3",
+        "quant_llmasm": "Q8_0",
+        "quant_llamacpp": null,
+        "quant_match": null,
+        "llmasm_artifact": "models/qwen3-1.7b-q8_0.asmbin",
+        "llamacpp_gguf": null,
+        "sizes": {
+          "asmbin_bytes": 1838448832,
+          "gguf_bytes": null
+        },
+        "layers": 28,
+        "dims": {
+          "dim": 2048,
+          "hidden": 6144,
+          "heads": 16,
+          "kv_heads": 8,
+          "head_dim": 128,
+          "vocab": 151936
+        },
+        "stats": {
+          "bytes_per_param": 1.08,
+          "quant_bits_effective": 8.7
+        },
+        "est_rss_mb": 2188.3,
+        "runnable": {
+          "llmasm": true,
+          "llamacpp": false,
+          "reasons": [
+            "no Q8_0 GGUF local; only Q4_K_M exists"
+          ]
+        },
+        "measurement": {
+          "llmasm": {
+            "prefill_tps": 10.2,
+            "decode_tps": 8.62,
+            "threads": 4,
+            "quant": "Q8_0",
+            "measured_at": "2026-12-12T20:36:59.956271+00:00",
+            "loadavg": 3.35546875,
+            "confidence": "measured",
+            "rss_mb": 1773
+          },
+          "llamacpp": null
+        },
+        "verdict_hint": "Largest model that still fits comfortably; llama.cpp side needs a Q8_0 GGUF built from models/qwen3-1.7b-bf16."
+      },
+      {
+        "rank": 4,
+        "id": "smollm2-360m-q8_0",
+        "display_name": "SmolLM2 360M (Q8_0)",
+        "family": "SmolLM2",
+        "params": 0.36,
+        "arch": "llama (no q/k norm)",
+        "quant_llmasm": "Q8_0",
+        "quant_llamacpp": "Q4_K_M",
+        "quant_match": false,
+        "llmasm_artifact": "~/.commandcode/worktrees/llm.asm/ws4-noqk/models/smolLM2-360m-q8_0.asmbin",
+        "llamacpp_gguf": "models/gguf/SmolLM2-360M-Instruct-Q4_K_M.gguf",
+        "sizes": {
+          "asmbin_bytes": 393537280,
+          "gguf_bytes": 271581184
+        },
+        "layers": 32,
+        "dims": {
+          "dim": 960,
+          "hidden": 2560,
+          "heads": 15,
+          "kv_heads": 5,
+          "head_dim": 64,
+          "vocab": 49152
+        },
+        "stats": {
+          "bytes_per_param": 1.09,
+          "quant_bits_effective": 8.7
+        },
+        "est_rss_mb": 659.3,
+        "runnable": {
+          "llmasm": true,
+          "llamacpp": true,
+          "reasons": [
+            "Q8_0 vs Q4_K_M — NOT quant-matched; dim 960 blocks llmasm's v3 packed path so llmasm must stay Q8_0"
+          ]
+        },
+        "measurement": {
+          "llmasm": {
+            "prefill_tps": 47.12,
+            "decode_tps": 39.69,
+            "threads": 4,
+            "quant": "Q8_0",
+            "measured_at": "2026-12-12T20:37:20.013899+00:00",
+            "loadavg": 3.150390625,
+            "confidence": "measured",
+            "rss_mb": 380
+          },
+          "llamacpp": {
+            "prefill_tps": 50.75,
+            "decode_tps": 18.74,
+            "threads": 4,
+            "quant": "Q4_K_M",
+            "measured_at": "2026-12-12T20:53:50.063190+00:00",
+            "loadavg": 2.23046875,
+            "confidence": "measured",
+            "rss_mb": 324,
+            "pp_note": "cross-quant pair (Q8_0 vs Q4_K_M); llama-bench -p 32 synthetic tokens"
+          }
+        },
+        "verdict_hint": "Smallest/fastest model; comparison is cross-quant, so read it as an upper bound for llama.cpp speed, not a fair engine delta."
+      },
+      {
+        "rank": 5,
+        "id": "qwen3-1.7b-q4k",
+        "display_name": "Qwen3 1.7B (Q4_K, to export)",
+        "family": "Qwen3",
+        "params": 1.7,
+        "arch": "qwen3",
+        "quant_llmasm": "Q4_K (homogeneous, requantized)",
+        "quant_llamacpp": "Q4_K_M (mixed)",
+        "quant_match": "near",
+        "llmasm_artifact": "models/qwen3-1.7b-q4k.asmbin (TO EXPORT)",
+        "llamacpp_gguf": "models/gguf/Qwen3-1.7B-Q4_K_M.gguf",
+        "sizes": {
+          "asmbin_bytes": null,
+          "gguf_bytes": 1181116006
+        },
+        "layers": 28,
+        "dims": {
+          "dim": 2048,
+          "hidden": 6144,
+          "heads": 16,
+          "kv_heads": 8,
+          "head_dim": 128,
+          "vocab": 151936
+        },
+        "stats": {
+          "bytes_per_param": null,
+          "quant_bits_effective": null
+        },
+        "est_rss_mb": 1561.4,
+        "runnable": {
+          "llmasm": "export needed",
+          "llamacpp": true,
+          "reasons": [
+            "llmasm needs --requantize-q4k export (~1-2 min from the local GGUF)"
+          ]
+        },
+        "measurement": {
+          "llmasm": {
+            "prefill_tps": 4.06,
+            "decode_tps": 3.3,
+            "threads": 4,
+            "quant": "Q4_K",
+            "measured_at": "2026-12-12T20:41:01.619286+00:00",
+            "loadavg": 3.74462890625,
+            "confidence": "measured",
+            "rss_mb": 952
+          },
+          "llamacpp": {
+            "prefill_tps": 21.97,
+            "decode_tps": 4.71,
+            "threads": 4,
+            "quant": "Q4_K_M",
+            "measured_at": "2026-12-12T20:53:32.849420+00:00",
+            "loadavg": 2.3916015625,
+            "confidence": "measured",
+            "rss_mb": 1788,
+            "pp_note": "llama-bench -p 32 synthetic tokens; llmasm prefill = 32-token text prompt"
+          }
+        },
+        "verdict_hint": "The 4-bit 1.7B point; export first, then compare at equal-ish quant."
+      }
+    ],
+    "gaps": [
+      "llama.cpp binary absent on host; coordinator must fetch a prebuilt release into build/llamacpp/",
+      "Qwen3-1.7B Q8_0 GGUF absent (convert from models/qwen3-1.7b-bf16 or accept the quant mismatch)",
+      "SmolLM2 Q8_0 GGUF absent (only Q4_K_M local) — pair stays cross-quant",
+      "llmasm Qwen3-1.7B Q4_K artifact not exported yet",
+      "llamasm and llama-bench tokenize/count differently: llama-bench -p N uses synthetic tokens, llmasm uses a real 32-token text prompt"
+    ]
+  }
+}

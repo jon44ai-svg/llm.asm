@@ -1,0 +1,8 @@
+model	component	threads_or_arg	metric	value	unit	note
+Qwen3-0.6B-Q4_K_M.gguf	llama-bench	2	throughput	TIMEOUT	-	45s timeout at 2 threads
+Qwen3-0.6B-Q4_K_M.gguf	llama-bench	4	threads_tok_s	test	tok/s	sd= reps=3
+Qwen3-0.6B-Q4_K_M.gguf	llama-bench	4	4_tok_s	pp512	tok/s	sd= reps=3
+Qwen3-0.6B-Q4_K_M.gguf	llama-bench	4	4_tok_s	tg128	tok/s	sd= reps=3
+Qwen3-0.6B-Q4_K_M.gguf	llama-bench	8	throughput	TIMEOUT	-	45s timeout at 8 threads
+Qwen3-0.6B-Q4_K_M.gguf	llama-perplexity	4	ppl	14.6173	ppl	wikitext2-valid slice chunks=2 ctx=512
+Qwen3-0.6B-Q4_K_M.gguf	eval-small-models	4	pass	TIMEOUT	-	60s timeout

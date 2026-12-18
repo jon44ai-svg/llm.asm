@@ -1,0 +1,266 @@
+# WS22 PREP patch SKETCH for Gemma 3 270M-it — NOT APPLIED, DO NOT APPLY VERBATIM.
+# Starting point for the implementation workstream; see gemma3-design.md (same dir).
+# Hunks marked TODO are uncertain: tp_gqa_attn/threads.asm was not read in PREP,
+# the Q4_0_4_4 byte layout must be confirmed, and SWA rope theta is a gate A/B.
+# Conventions followed: WS5 flag-gated additive header extension (bytes 156..183),
+# append-only CTX (440 -> 472), flag-clear legacy files keep today's behaviour.
+
+diff --git a/shared/constants.inc b/shared/constants.inc
+--- a/shared/constants.inc
++++ b/shared/constants.inc
+@@ flags block @@
++%define HDR_FLAG_GEMMA3     32          ; WS22: header extension bytes 156..183
++                                        ; carry gemma3 arch config. Requires
++                                        ; HDR_FLAG_SPECIALS (256B header).
++                                        ; 0 softcap = off; 0 swa_window = all-full.
+@@ after HDR_SPECIALS_* (156..255 reserved-zero tail) @@
++%define HDR_GEMMA_SWA_WINDOW    156     ; u32 sliding window (512); 0 = no SWA
++%define HDR_GEMMA_FULL_MASK     160     ; u32 bit l = layer l full attention
++%define HDR_GEMMA_ROPE_THETA_SWA 164   ; f32 sliding-layer rope theta (ASSUMED 1e4)
++%define HDR_GEMMA_EMB_SCALE     168     ; f32 embedding lookup scale (sqrt(dim))
++%define HDR_GEMMA_ATTN_SOFTCAP  172     ; f32 attn softcap; 0 = off (Gemma3: none)
++%define HDR_GEMMA_FINAL_SOFTCAP 176     ; f32 final-logit softcap; 0 = off
++%define HDR_GEMMA_FLAGS         180     ; u32: 1 DUAL_NORM 2 GEGLU 4 EMB_SCALE 8 DUAL_ROPE
++%define GEMMA_FLAG_DUAL_NORM    1
++%define GEMMA_FLAG_GEGLU        2
++%define GEMMA_FLAG_EMB_SCALE    4
++%define GEMMA_FLAG_DUAL_ROPE    8
+@@ CTX tail (replace CTX_SIZE 440) @@
+-%define CTX_SIZE            440
++%define CTX_SWA_WINDOW      440         ; u32: 0 = no SWA (non-gemma default)
++%define CTX_SWA_FULL_MASK   444         ; u32: bit l set = layer l full attention
++%define CTX_ROPE_THETA_SWA  448         ; f32: sliding-layer theta; 0 = use CTX_ROPE_THETA
++%define CTX_EMB_SCALE       452         ; f32: 0 = unscaled lookup
++%define CTX_GEMMA_FLAGS     456         ; u32: GEMMA_FLAG_* bits; 0 = non-gemma
++%define CTX_ATTN_SOFTCAP    460         ; f32: 0 = off
++%define CTX_FINAL_SOFTCAP   464         ; f32: 0 = off
++%define CTX_SIZE            472
+
+diff --git a/shared/transformer.asm b/shared/transformer.asm
+--- a/shared/transformer.asm
++++ b/shared/transformer.asm
+@@ model_init: after .specials_done, before HDR_RMS_EPS load @@
++    ; --- WS22 gemma3 block (flag 32): load/validate, else zero defaults ---
++    ; Defaults first: flag-clear legacy files must behave exactly as today.
++    mov     dword [rbx + CTX_SWA_WINDOW], 0
++    mov     dword [rbx + CTX_SWA_FULL_MASK], 0
++    mov     dword [rbx + CTX_ROPE_THETA_SWA], 0
++    mov     dword [rbx + CTX_EMB_SCALE], 0
++    mov     dword [rbx + CTX_GEMMA_FLAGS], 0
++    mov     dword [rbx + CTX_ATTN_SOFTCAP], 0
++    mov     dword [rbx + CTX_FINAL_SOFTCAP], 0
++    test    dword [r15 + HDR_FLAGS], HDR_FLAG_GEMMA3
++    jz      .gemma_done
++    test    dword [r15 + HDR_FLAGS], HDR_FLAG_SPECIALS
++    jz      .err_bad_hdr                ; gemma block needs the 256B header
++    cmp     r14, HDR_SPECIALS_SIZE
++    jb      .err_bad_hdr
++    mov     eax, [r15 + HDR_GEMMA_SWA_WINDOW]
++    mov     [rbx + CTX_SWA_WINDOW], eax
++    mov     eax, [r15 + HDR_GEMMA_FULL_MASK]
++    mov     [rbx + CTX_SWA_FULL_MASK], eax
++    mov     eax, [rbx + CTX_N_LAYERS]
++    cmp     eax, 32
++    jae     .err_bad_hdr                ; mask is 32 bits
++    mov     ecx, eax
++    shr     eax, [rbx + CTX_SWA_FULL_MASK] ... ; TODO: real mask-range check:
++    ;   (full_mask >> n_layers) must be 0. Exact instr sequence at impl time.
++    mov     eax, [r15 + HDR_GEMMA_ROPE_THETA_SWA]
++    mov     [rbx + CTX_ROPE_THETA_SWA], eax
++    mov     eax, [r15 + HDR_GEMMA_EMB_SCALE]
++    mov     [rbx + CTX_EMB_SCALE], eax
++    mov     eax, [r15 + HDR_GEMMA_ATTN_SOFTCAP]
++    mov     [rbx + CTX_ATTN_SOFTCAP], eax
++    mov     eax, [r15 + HDR_GEMMA_FINAL_SOFTCAP]
++    mov     [rbx + CTX_FINAL_SOFTCAP], eax
++    mov     eax, [r15 + HDR_GEMMA_FLAGS]
++    mov     [rbx + CTX_GEMMA_FLAGS], eax
++    test    eax, GEMMA_FLAG_DUAL_ROPE
++    jz      .gemma_flags_ok
++    cmp     dword [rbx + CTX_ROPE_THETA_SWA], 0
++    je      .err_bad_hdr                ; DUAL_ROPE needs a positive theta
++    test    eax, GEMMA_FLAG_EMB_SCALE   ; (fallthrough pattern TODO-tidy)
++.gemma_flags_ok:
++    test    eax, GEMMA_FLAG_EMB_SCALE
++    jz      .gemma_done
++    cmp     dword [rbx + CTX_EMB_SCALE], 0
++    je      .err_bad_hdr                ; EMB_SCALE needs a positive factor
++.gemma_done:
+@@ minimum one-layer payload (~line 545) @@
+-    mov     r11, [rbx + CTX_DIM]
+-    add     r11, r11
++    mov     r11, [rbx + CTX_DIM]
++    add     r11, r11                    ; attn_norm + ffn_norm
++    test    dword [rbx + CTX_GEMMA_FLAGS], GEMMA_FLAG_DUAL_NORM
++    jz      .minpay_dual_done
++    mov     rcx, [rbx + CTX_DIM]        ; + post_attention_norm + post_ffw_norm
++    add     r11, rcx
++    add     r11, rcx
++.minpay_dual_done:
+     cmp     dword [rbx + CTX_QK_NORM], 0
+     je      .minpay_norms_done
+@@ transformer_forward stack frame: sub rsp,136 -> 152 (keep 16B alignment:
+    6 pushes 48 + 152 + 8 = 208 ok). New locals:
+    [rsp+124] p_post_attn_norm, [rsp+128] p_post_ffw_norm... TODO: renumber all
+    locals carefully; alternatively spill the two pointers into CTX scratch.
+    [rsp+132] t0 (u64), [rsp+140] rope_theta_cur_bits (f32) TODO exact layout.
+@@ layer recipe (~937): DUAL_NORM order attn_norm,qn,kn,post_attn,ffn,post_ffw @@
+     mov     [rsp + 24], rax             ; in_norm (attn_norm)
++    test    dword [rbx + CTX_GEMMA_FLAGS], GEMMA_FLAG_DUAL_NORM
++    jnz     .gemma_recipe
+     ... existing recipe unchanged ...
+     jmp     .recipe_post_done
++.gemma_recipe:
++    ; rax = attn_norm; then walk: qn, kn (gated by CTX_QK_NORM — gemma has
++    ; QK-Norm; if flag clear, skip both), post_attn, ffn_norm->[rsp+48],
++    ; post_ffw. TODO: write out pointer arithmetic mirroring existing block.
++    jmp     .recipe_post_done
+ .recipe_post_done:
+     mov     [rsp + 48], rax             ; post_norm (ffn_norm under gemma)
+@@ after .emb_done (~918): embedding scaling @@
+ .emb_done:
++    ; TODO: vec_scale_f32_avx2(buf_x, dim, CTX_EMB_SCALE) when flag set;
++    ; no-op (skip) otherwise. Kernel added in math.asm sketch below.
++    cmp     dword [rbx + CTX_EMB_SCALE], 0
++    je      .emb_scale_done
++    mov     rdi, [rbx + CTX_BUF_X]
++    mov     rsi, [rbx + CTX_DIM]
++    vmovss  xmm0, [rbx + CTX_EMB_SCALE]
++    call    vec_scale_f32_avx2
++.emb_scale_done:
+@@ RoPE per-token compute (~920): when DUAL_ROPE and layer type flips,
+    recompute inv_freq+cs at layer top. Sketch: track [rsp+140] current
+    theta bits; at .layer_lp entry:
++    ; TODO: if GEMMA_FLAG_DUAL_ROPE: want = is_full(l) ? CTX_ROPE_THETA
++    ;   : CTX_ROPE_THETA_SWA; if want != cur: init_rope_freqs + the existing
++    ;   compute_rope_cs block for [rsp+0]=pos, cur = want. Skipped entirely
++    ;   (theta compare) for non-gemma — zero cost on the Qwen hot path.
+@@ 3e KV store (~1147 FAST_Q8 head-major): store slot stays pos (masked full
+    cache, design §6) — NO change. Only attention reads gain t0:
+@@ 3f tp_gqa_attn call (~1185): pass t0 @@
++    ; t0 = 0 for full layers / no SWA; else max(0, pos-window+1).
++    ; Registers: existing packed rdx (gqa<<32|scale bits) is full — TODO read
++    ; threads.asm tp_gqa_attn to place t0 (likely a new stack arg or extend
++    ; the packed word; do NOT break the Qwen call ABI silently).
+     call    tp_gqa_attn
+@@ legacy path score loop (~1250) with t0 in [rsp+132], count = pos-t0+1 @@
+-    xor     ecx, ecx                    ; t = 0
++    mov     ecx, [rsp + 132]            ; t = t0 (0 today)
++    lea     r15, [r15 + ...t0*head_bytes...] ; TODO: hoist head_bytes; offset K base
+ .score_lp:
+     cmp     rcx, [rsp + 0]
+     ja      .scores_done
+     ...
+-    vmovss  [r11 + rcx*4], xmm0
++    ; compact index i = t - t0: TODO subtract once (keep r_t0 in a reg)
++    vmovss  [r11 + rcx*4], xmm0         ; becomes [r11 + (rcx-t0)*4]
+     add     r15, rbp
+     inc     rcx
+     jmp     .score_lp
+ .scores_done:
+-    mov     rsi, [rsp + 0]
+-    inc     rsi
++    mov     rsi, [rsp + 0]
++    sub     rsi, [rsp + 132]
++    inc     rsi                         ; n_scores = pos-t0+1
+     call    softmax_avx2
+@@ legacy V loop (~1299): same t0 offset on V base + compact prob index @@
++    ; TODO mirror the score-loop change.
+@@ 3g post-attention norm (~1346, before residual vec_add) @@
+ .o_done:
++    test    dword [rbx + CTX_GEMMA_FLAGS], GEMMA_FLAG_DUAL_NORM
++    jz      .post_attn_done
++    mov     rdi, [rbx + CTX_BUF_XB]     ; in-place: norm(Wo out)
++    mov     rsi, [rbx + CTX_BUF_XB]
++    mov     rdx, [rsp + 124]            ; p_post_attn_norm (TODO numbering)
++    mov     rcx, [rbx + CTX_DIM]
++    vmovss  xmm0, [rbx + CTX_RMS_EPS]
++    call    rmsnorm_avx2
++.post_attn_done:
+     mov     rdi, [rbx + CTX_BUF_X]
+     mov     rsi, [rbx + CTX_BUF_XB]
+     ... existing vec_add ...
+@@ 3h GeGLU branch (~1391) @@
+     mov     rdi, [rbx + CTX_BUF_GATE]
+     mov     rsi, [rbx + CTX_BUF_UP]
+     mov     rdx, [rbx + CTX_HIDDEN_DIM]
++    test    dword [rbx + CTX_GEMMA_FLAGS], GEMMA_FLAG_GEGLU
++    jz      .silu_path
++    call    gelu_mul_avx2
++    jmp     .act_done
++.silu_path:
+     call    silu_mul_avx2
++.act_done:
+@@ post-ffw norm (~1416, before final vec_add of the layer) @@
+ .down_done:
++    test    dword [rbx + CTX_GEMMA_FLAGS], GEMMA_FLAG_DUAL_NORM
++    jz      .post_ffw_done
++    mov     rdi, [rbx + CTX_BUF_XB]
++    mov     rsi, [rbx + CTX_BUF_XB]
++    mov     rdx, [rsp + 128]            ; p_post_ffw_norm (TODO numbering)
++    mov     rcx, [rbx + CTX_DIM]
++    vmovss  xmm0, [rbx + CTX_RMS_EPS]
++    call    rmsnorm_avx2
++.post_ffw_done:
+     mov     rdi, [rbx + CTX_BUF_X]
+     ...
+@@ final softcap site (~1451 .lm_done): reserved, off for 270M @@
+ .lm_done:
++    ; TODO (only if CTX_FINAL_SOFTCAP != 0): logits = cap*tanh(logits/cap)
++    ; via a new vec_softcap_avx2 over CTX_BUF_LOGITS/CTX_VOCAB_SIZE.
++    ; 270M-it ships cap=0 -> branch never taken; add with the kernel workstream.
+@@ gqa_attn_range (~1527): same t0 treatment @@
++    ; TODO: accept t0 (register/stack per threads.asm ABI decision above);
++    ; score loop starts at t=t0 with compact index, K/V base + t0*head_bytes,
++    ; softmax n = pos-t0+1. t0=0 reproduces current behaviour bit-for-bit.
+
+diff --git a/shared/math.asm b/shared/math.asm
+--- a/shared/math.asm
++++ b/shared/math.asm
+@@ header comment + globals @@
++;   gelu_mul_avx2    : (float *gate_inout, const float *up, uint64 n)  [tanh approx]
++;   vec_scale_f32_avx2: (float *x, uint64 n, float s in xmm0)          [n mult of 8]
++global gelu_mul_avx2
++global vec_scale_f32_avx2
+@@ after silu_mul_avx2 (~561) @@
++; void gelu_mul_avx2(float *gate_inout, const float *up, uint64 n)
++; gelu_pytorch_tanh(x)*up; tanh(z)=1-2/(exp(2z)+1), z clamped to +-10.
++; 8-wide loop cloned from silu_mul_avx2 (fast_expf_avx2 clobbers ymm0..5 only).
++; TODO: implement polynomial/exp path; err target <1e-5 for |x|<=30 (gate §10.4).
++gelu_mul_avx2:
++    ... TODO body ...
++    ret
++; void vec_scale_f32_avx2(float *x, uint64 n, float scale=xmm0)
++vec_scale_f32_avx2:
++    vbroadcastss ymm0, xmm0
++    shl     rsi, 2
++    xor     eax, eax
++.lp:  cmp     rax, rsi ; jae .done
++    vmovups ymm1, [rdi+rax]
++    vmulps  ymm1, ymm1, ymm0
++    vmovups [rdi+rax], ymm1
++    add     rax, 32
++    jmp     .lp
++.done: ret
+
+diff --git a/scripts/export_gemma3.py b/scripts/export_gemma3.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/export_gemma3.py
+@@ -0,0 +1 @@  (SKETCH — full listing in design §8; key lines:)
++# Imports GGUF + export_weights helpers; refuses non-gemma3 arch.
++# 1. dequant_q4_0_4x4(raw,total): TODO confirm ggml block_q4_0_4x4 layout
++#    (4 f16 scales + 4x16B nibble blocks / 128 elems) + byte-len assert.
++#    Register in gguf_import.tensor_f32 first (shared fix), reuse here.
++# 2. Norms: store 1.0+w (fold the Gemma3 RMSNorm (1+w) convention; rmsnorm_avx2 unchanged).
++# 3. Matrices/embed: tensor_f32 -> quantize_matrix_q8_0_row_split(w,'fp16');
++#    embed streamed in <=8192-row chunks (tied: do NOT fold sqrt(dim) in).
++# 4. Layer layout = §7 order, pad64 before each matrix, assert fixed stride.
++# 5. Specials: im 105/106 (<start_of_turn>/<end_of_turn>), think absent,
++#    eos 106/1; resolve from tokenizer.ggml.tokens + kv (fail loud).
++#    TODO: nl/nl2 ids of gemma pieces; tokenizer blob is phase 2 (raw-id gate).
++# 6. Header v2: flags TIED|QK_NORM|FP16|SPECIALS|GEMMA3; bytes 156..183:
++#    window=512, mask bits {5,11,17} (from --swa-pattern 6),
++#    rope_swa=--swa-rope-theta (default 10000.0 ASSUMED, gate A/B),
++#    emb_scale=sqrt(dim), softcaps 0, gemma_flags DUAL_NORM|GEGLU|EMB_SCALE|DUAL_ROPE.
++# 7. --max-seq-len default 4096 clamped to 32768.

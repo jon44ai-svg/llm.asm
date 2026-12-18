@@ -1,0 +1,622 @@
+# WS26 patch sketch — mixed Q4_K/Q6_K for .asmbin v3 (NOT APPLIED)
+# Design: docs/cpu-inference/data/ws26-mixed-kind-design.md
+# Apply in order: shared/constants.inc, shared/transformer.asm,
+# scripts/export_gguf.py, scripts/verify_ref.py. Hunks marked TODO are
+# implementer-verify points (register audit, tolerance, perf); structure,
+# offsets, and control flow are the design. Line refs are main-tree at
+# design time; patch with normal fuzz.
+
+diff --git a/shared/constants.inc b/shared/constants.inc
+--- a/shared/constants.inc
++++ b/shared/constants.inc
+@@ flags (after HDR_FLAG_SPECIALS block) @@
+ %define HDR_FLAG_KQUANT     8           ; v3: native Q4_K/Q6_K (see matmul.asm v3)
+ %define HDR_FLAG_SPECIALS   16          ; WS5: header extension bytes 128..155
++%define HDR_FLAG_MIXED      32          ; WS26: v3 mixed Q4_K/Q6_K per-tensor
++                                        ; tags; layer stride = uniform max span
++                                        ; (zero-padded); embed tag in {2,3},
++                                        ; every layer field in {2,3}. Absent
++                                        ; bit = frozen WS1 homogeneous rules.
+@@ kind-table comment, HDR_OFF_LM_HEAD block @@
+                                     ; Tags: 0/1=Q8_0 split rows (activations by
+                                     ;       build FAST_Q8), 2=Q4_K packed,
+                                     ;       3=Q6_K packed. 120..127 zero.
++                                    ; WS26 (HDR_FLAG_MIXED): words are
++                                    ; authoritative per tensor (fields 2/3 in
++                                    ; any combination, e.g. 0x3ABA); loader
++                                    ; dispatches per tensor. Flag clear =
++                                    ; the frozen homogeneity rules below.
+                                     ; WS2 extension (additive, frozen-compatible):
+@@ CTX layout tail @@
+ %define CTX_NL              432         ; uint32 newline piece
+ %define CTX_NL2             436         ; uint32 "\n\n" piece (TOK_ABSENT = none)
+-%define CTX_SIZE            440
++%define CTX_MIXED           440         ; uint32: 1 = WS26 mixed v3 file
++                                        ; (HDR_FLAG_MIXED && CTX_WEIGHT_KIND==1)
++%define CTX_SIZE            448
+
+diff --git a/shared/transformer.asm b/shared/transformer.asm
+--- a/shared/transformer.asm
++++ b/shared/transformer.asm
+@@ after CTX_QK_NORM store (~:166) @@
+     test    dword [r15 + HDR_FLAGS], HDR_FLAG_QK_NORM
+     setnz   cl
+     mov     [rbx + CTX_QK_NORM], ecx
++    ; WS26: mixed-mode latch. v1/v2 and bit-clear v3 always store 0, so
++    ; every downstream mixed branch is never taken on legacy files.
++    xor     ecx, ecx
++    cmp     dword [rbx + CTX_WEIGHT_KIND], 1
++    jne     .mixed_latched
++    test    dword [r15 + HDR_FLAGS], HDR_FLAG_MIXED
++    setnz   cl
++.mixed_latched:
++    mov     [rbx + CTX_MIXED], ecx
+ 
+     mov     [rbx + CTX_MMAP_BASE], r15
+@@ kind gate (~:379-387): insert mixed branch before WS2 branch @@
+     mov     [rbx + CTX_EMB_TAG], eax
++    ; WS26: mixed files (embed tag 2/3, fields 2/3 freely combined per
++    ; layer, no cross-layer equality) take their own validation loop.
++    cmp     dword [rbx + CTX_MIXED], 0
++    je      .v3_gate_legacy
++    cmp     eax, 2
++    jb      .err_bad_hdr                ; embed must be Q4_K/Q6_K ...
++    cmp     eax, 3
++    ja      .err_bad_hdr                ; ... WS2 tags 4-6 cannot mix
++    mov     rcx, [rbx + CTX_LAY_KINDS]
++    xor     r8d, r8d
++.v3_mixed_lp:
++    cmp     r8, [rbx + CTX_N_LAYERS]
++    jae     .v3_done
++    mov     eax, r8d
++    shl     rax, 1
++    movzx   r9d, word [rcx + rax + 1]   ; word_l (rcx reloaded below)
++    xor     r10d, r10d
++.v3_mixed_tag_lp:
++    cmp     r10d, 7
++    jae     .v3_mixed_tag_ok
++    mov     r11d, r9d
++    mov     ecx, r10d
++    shl     ecx, 1
++    shr     r11d, cl
++    mov     rcx, [rbx + CTX_LAY_KINDS]
++    and     r11d, 3
++    cmp     r11d, 2
++    jb      .err_bad_hdr                ; fields 0/1 rejected: Q8_0 sentinel
++    cmp     r11d, 3
++    ja      .err_bad_hdr                ; fields >=4 cannot mix (WS2 scheme)
++    inc     r10d
++    jmp     .v3_mixed_tag_lp
++.v3_mixed_tag_ok:
++    inc     r8
++    jmp     .v3_mixed_lp
++.v3_gate_legacy:
+     ; WS2 encoding note: tags 4/5/6 (Q5_K/Q2_K/Q3_K) do not fit the frozen
+@@ .stride_v3 (~:506-517): mixed grades at 144B (lower bound) @@
+ .stride_v3:
+     ; r12 = q_stride, r9 = dim_stride, r8 = hidden_stride (packed)
+     mov     rax, [rbx + CTX_LAY_KINDS]
+     movzx   ecx, word [rax + 1]         ; layer-0 tag word (homogeneous)
++    ; WS26 mixed: grade all strides at the Q4_K block size. Any real layer
++    ; span >= the all-Q4 span (blk 210>144, align64 monotone), so the
++    ; minpay bound below stays sound; embed span is exact-computed under
++    ; .mixed_emb_span. Homogeneous files skip both branches.
++    cmp     dword [rbx + CTX_MIXED], 0
++    je      .stride_tag_pick
++    mov     ecx, 2                      ; -> blk_bytes 144
++    jmp     .stride_tag_have
++.stride_tag_pick:
+     and     ecx, 3                      ; q_proj tag -> blk_bytes selector
+     test    ecx, ecx
+     jnz     .stride_tag_ok
+     mov     ecx, [rbx + CTX_EMB_TAG]    ; WS2: field 0 -> embed tag
+ .stride_tag_ok:
++.stride_tag_have:
+     mov     eax, ecx
+     call    blk_bytes_of_tag            ; ecx = blk_bytes (rax preserved)
+@@ embed span (~:530-543) @@
+ .stride_done:
+     mov     r11, [rbx + CTX_VOCAB_SIZE]
++    cmp     dword [rbx + CTX_MIXED], 0
++    je      .emb_span_hom
++    ; WS26 mixed: exact embed span from CTX_EMB_TAG (r9 is 144-graded).
++    mov     eax, [rbx + CTX_EMB_TAG]
++    push    rax
++    call    blk_bytes_of_tag            ; ecx = blk_bytes (rax preserved)
++    pop     rax
++    mov     rax, [rbx + CTX_DIM]
++    shr     rax, 8
++    imul    rax, rcx                    ; exact embed row stride
++    mul     r11
++    test    rdx, rdx
++    jnz     .err_bad_hdr
++    mov     r11, rax                    ; embed bytes
++    jmp     .emb_span_have
++.emb_span_hom:
+     mov     rax, r9
+     mul     r11
+     test    rdx, rdx
+     jnz     .err_bad_hdr
+     mov     r11, rax                    ; embed bytes
++.emb_span_have:
+     mov     rax, [r15 + HDR_OFF_EMBED]
+@@ pointer chain head (~:965): mixed branch @@
+     ; Helper: row_stride(K). v1/v2 Q8_0: K + (K>>scale_shift). v3 packed:
+     ; K/256 * blk_bytes (homogeneous: blk_bytes from layer-0 q_proj tag).
+     cmp     dword [rbx + CTX_WEIGHT_KIND], 0
+-    jne     .dim_stride_v3
++    je      .dim_stride_q8
++    cmp     dword [rbx + CTX_MIXED], 0
++    jne     .mixed_ptrs
++    jmp     .dim_stride_v3
++.dim_stride_q8:
+     mov     ecx, [rbx + CTX_SCALE_SHIFT]
+     mov     r12, [rbx + CTX_DIM]
+@@ pointer chain tail (~:1040-1047): rejoin @@
+     ALIGN64 rax
+     mov     [rsp + 96], rax             ; up_proj [hidden_dim, dim]
+     add     rax, rcx
+     ALIGN64 rax
+     mov     [rsp + 104], rax            ; down_proj [dim, hidden_dim]
++    jmp     .ptrs_done                  ; WS26: fallthrough-equivalent jump-over
++.ptrs_done:                             ; WS26: mixed chain rejoins here
+@@ 3b QKV (~:1065-1085): split calls in mixed mode @@
+     cmp     dword [rbx + CTX_WEIGHT_KIND], 0
+     je      .qkv_q8
++    ; WS26 mixed: q/k/v tags may differ (probe 0x3ABA: v=Q6_K). Split into
++    ; per-tensor calls; buf_q/k/v are contiguous arenas, outputs identical.
++    cmp     dword [rbx + CTX_MIXED], 0
++    je      .qkv_hom
++    mov     rdi, [rsp + 56]             ; q_proj
++    mov     rsi, [rbx + CTX_BUF_XB]
++    mov     rdx, [rbx + CTX_BUF_Q]
++    mov     rcx, [rbx + CTX_Q_DIM]
++    mov     r8,  [rbx + CTX_DIM]
++    mov     rax, [rbx + CTX_LAY_KINDS]
++    mov     r9, [rsp + 16]
++    shl     r9, 1
++    movzx   r9d, word [rax + r9 + 1]    ; field 0 (q tag)
++    and     r9d, 3
++    add     r9d, -1                     ; tag 2->kind 1, 3->kind 2
++    call    tp_matmul_kquant
++    mov     rdi, [rsp + 64]             ; k_proj
++    mov     rsi, [rbx + CTX_BUF_XB]
++    mov     rdx, [rbx + CTX_BUF_K]
++    mov     rcx, [rbx + CTX_KV_DIM]
++    mov     r8,  [rbx + CTX_DIM]
++    mov     rax, [rbx + CTX_LAY_KINDS]
++    mov     r9, [rsp + 16]
++    shl     r9, 1
++    movzx   r9d, word [rax + r9 + 1]
++    shr     r9d, 2
++    and     r9d, 3
++    add     r9d, -1
++    call    tp_matmul_kquant
++    mov     rdi, [rsp + 72]             ; v_proj
++    mov     rsi, [rbx + CTX_BUF_XB]
++    mov     rdx, [rbx + CTX_BUF_V]
++    mov     rcx, [rbx + CTX_KV_DIM]
++    mov     r8,  [rbx + CTX_DIM]
++    mov     rax, [rbx + CTX_LAY_KINDS]
++    mov     r9, [rsp + 16]
++    shl     r9, 1
++    movzx   r9d, word [rax + r9 + 1]
++    shr     r9d, 4
++    and     r9d, 3
++    add     r9d, -1
++    call    tp_matmul_kquant
++    jmp     .qkv_done
++.qkv_hom:
+     ; v3: homogeneous tags -> q_proj tag selects the kernel. v/k share the
+@@ gate+up (~:1368-1385): split calls in mixed mode @@
+     cmp     dword [rbx + CTX_WEIGHT_KIND], 0
+     je      .gu_q8
++    ; WS26 mixed: gate/up tags may differ. Split; buf_gate/up contiguous.
++    cmp     dword [rbx + CTX_MIXED], 0
++    je      .gu_hom
++    mov     rdi, [rsp + 88]             ; gate_proj
++    mov     rsi, [rbx + CTX_BUF_XB]
++    mov     rdx, [rbx + CTX_BUF_GATE]
++    mov     rcx, [rbx + CTX_HIDDEN_DIM]
++    mov     r8,  [rbx + CTX_DIM]
++    mov     rax, [rbx + CTX_LAY_KINDS]
++    mov     r9, [rsp + 16]
++    shl     r9, 1
++    movzx   r9d, word [rax + r9 + 1]
++    shr     r9d, 8
++    and     r9d, 3
++    add     r9d, -1
++    call    tp_matmul_kquant
++    mov     rdi, [rsp + 96]             ; up_proj
++    mov     rsi, [rbx + CTX_BUF_XB]
++    mov     rdx, [rbx + CTX_BUF_UP]
++    mov     rcx, [rbx + CTX_HIDDEN_DIM]
++    mov     r8,  [rbx + CTX_DIM]
++    mov     rax, [rbx + CTX_LAY_KINDS]
++    mov     r9, [rsp + 16]
++    shl     r9, 1
++    movzx   r9d, word [rax + r9 + 1]
++    shr     r9d, 10
++    and     r9d, 3
++    add     r9d, -1
++    call    tp_matmul_kquant
++    jmp     .gu_done
++.gu_hom:
+     mov     rax, [rbx + CTX_LAY_KINDS]
+@@ after transformer_forward .done ret (~:1461): mixed pointer chain @@
+ .done:
+     add     rsp, 136
+     pop     r15
+     pop     r14
+     pop     r13
+     pop     r12
+     pop     rbp
+     pop     rbx
+     ret
++
++; WS26 mixed-mode pointer chain. Entry: rax = norms-end cursor (live),
++; [rsp+16] = l; fills [rsp+56,64,72,80,88,96,104] exactly like the legacy
++; chain, then falls into shared code at .ptrs_done.
++; TODO(register-audit): blk_bytes_of_tag preserves rax only; rcx is
++; clobbered per call (recomputed); r10d (word_l) and r13 (stride) survive:
++; callee touches rax/rcx/flags only (transformer.asm blk_bytes_of_tag).
++; Cursor rax is push/pop-guarded anyway, mirroring .dim_stride_v3 idiom.
++.mixed_ptrs:
++    mov     r9, [rsp + 16]
++    shl     r9, 1
++    mov     rcx, [rbx + CTX_LAY_KINDS]
++    movzx   r10d, word [rcx + r9 + 1]  ; r10d = word_l (fields 2/3, gated)
++    ; NB: r9 here, not rax -- rax holds the live norms-end cursor.
++    ; TODO(register-audit): r14d/r15d are free at this point (layer_lp
++    ; re-derives them later in 3c/3e); r14 = rows*stride scratch saved
++    ; across blk_bytes_of_tag per tensor.
++    ; q <- field 0, K=dim, rows=q_dim
++    mov     r11d, r10d
++    and     r11d, 3
++    push    rax
++    mov     eax, r11d
++    call    blk_bytes_of_tag
++    pop     rax
++    mov     r13, [rbx + CTX_DIM]
++    shr     r13, 8
++    imul    r13, rcx
++    mov     r14, [rbx + CTX_Q_DIM]
++    imul    r14, r13                     ; r14 = q bytes (survives calls)
++    ALIGN64 rax
++    mov     [rsp + 56], rax
++    add     rax, r14
++    ; k <- field 1 (shr 2), K=dim, rows=kv_dim
++    mov     r11d, r10d
++    shr     r11d, 2
++    and     r11d, 3
++    push    rax
++    mov     eax, r11d
++    call    blk_bytes_of_tag
++    pop     rax
++    mov     r13, [rbx + CTX_DIM]
++    shr     r13, 8
++    imul    r13, rcx
++    mov     r14, [rbx + CTX_KV_DIM]
++    imul    r14, r13                     ; r14 = k bytes
++    ALIGN64 rax
++    mov     [rsp + 64], rax
++    add     rax, r14
++    ; v <- field 2 (shr 4), K=dim, rows=kv_dim
++    mov     r11d, r10d
++    shr     r11d, 4
++    and     r11d, 3
++    push    rax
++    mov     eax, r11d
++    call    blk_bytes_of_tag
++    pop     rax
++    mov     r13, [rbx + CTX_DIM]
++    shr     r13, 8
++    imul    r13, rcx
++    mov     r14, [rbx + CTX_KV_DIM]
++    imul    r14, r13                     ; r14 = v bytes
++    ALIGN64 rax
++    mov     [rsp + 72], rax
++    add     rax, r14
++    ; o <- field 3 (shr 6), K=q_dim, rows=dim
++    mov     r11d, r10d
++    shr     r11d, 6
++    and     r11d, 3
++    push    rax
++    mov     eax, r11d
++    call    blk_bytes_of_tag
++    pop     rax
++    mov     r13, [rbx + CTX_Q_DIM]
++    shr     r13, 8
++    imul    r13, rcx
++    mov     r14, [rbx + CTX_DIM]
++    imul    r14, r13                     ; r14 = o bytes
++    ALIGN64 rax
++    mov     [rsp + 80], rax
++    add     rax, r14
++    ; gate <- field 4 (shr 8), K=dim, rows=hidden
++    mov     r11d, r10d
++    shr     r11d, 8
++    and     r11d, 3
++    push    rax
++    mov     eax, r11d
++    call    blk_bytes_of_tag
++    pop     rax
++    mov     r13, [rbx + CTX_DIM]
++    shr     r13, 8
++    imul    r13, rcx
++    mov     r14, [rbx + CTX_HIDDEN_DIM]
++    imul    r14, r13                     ; r14 = gate bytes
++    ALIGN64 rax
++    mov     [rsp + 88], rax
++    add     rax, r14
++    ; up <- field 5 (shr 10), K=dim, rows=hidden
++    mov     r11d, r10d
++    shr     r11d, 10
++    and     r11d, 3
++    push    rax
++    mov     eax, r11d
++    call    blk_bytes_of_tag
++    pop     rax
++    mov     r13, [rbx + CTX_DIM]
++    shr     r13, 8
++    imul    r13, rcx
++    mov     r14, [rbx + CTX_HIDDEN_DIM]
++    imul    r14, r13                     ; r14 = up bytes (up blk, not gate)
++    ALIGN64 rax
++    mov     [rsp + 96], rax
++    add     rax, r14
++    ALIGN64 rax
++    mov     [rsp + 104], rax            ; down <- field 6: store only (no size)
++    jmp     .ptrs_done                  ; rejoin shared code before 3a
+
+diff --git a/scripts/export_gguf.py b/scripts/export_gguf.py
+--- a/scripts/export_gguf.py
++++ b/scripts/export_gguf.py
+@@ module docstring: homogeneity bullet @@
+-  - The v3 file requires EVERY matrix to share one packed block size
+-    (homogeneous tags): stride(K) = K/256 * blk_bytes with blk_bytes in
+-    {144 (tag 2 = Q4_K), 210 (tag 3 = Q6_K)}. The engine validates this.
+-    Qwen3-0.6B-Q4_K_M is NOT homogeneous (most layers Q4_K, some Q6_K in
+-    v/down), so it is rejected here; use --allow-mixed to emit the file
+-    anyway with a per-layer kind table (the engine then rejects it at load
+-    for non-homogeneous layers -- kept for offline tooling only).
+-    A truly homogeneous input (e.g. a pure Q4_K GGUF) exports cleanly.
++  - Homogeneous v3 (unchanged): every matrix shares one blk_bytes. WS26
++    mixed mode (HDR_FLAG_MIXED=32, see ws26-mixed-kind-design.md): layers
++    may mix Q4_K/Q6_K per tensor; layer slots are zero-padded to a uniform
++    HDR_LAYER_STRIDE = max layer span so fixed-stride walking still works.
++    --verbatim/--allow-mixed on a mixed {Q4_K,Q6_K} input emits the
++    mixed-native file (verbatim bytes, true kind words). Homogeneous
++    inputs produce byte-identical files to pre-WS26.
+@@ constants (~:65) @@
+ FLAG_TIED_EMB = 1
+ FLAG_QK_NORM = 2
+ FLAG_KQUANT = 8
+ FLAG_SPECIALS = 16
++FLAG_MIXED = 32  # WS26: mixed Q4_K/Q6_K per-tensor tags, padded stride
+@@ argparse (~:212-222) @@
+     ap.add_argument("--allow-mixed", action="store_true",
+-                    help="Emit even if per-layer tags are not homogeneous "
+-                         "(engine will reject at load; offline tooling only)")
++                    help="Emit a WS26 mixed-tag v3 file (padded uniform "
++                         "stride) even if per-layer tags are not homogeneous; "
++                         "synonym of --verbatim for mixed inputs (kept for "
++                         "back-compat with existing scripts)")
+@@ mode selection (~:295-312) @@
+     requantize = args.requantize_q4k and not args.verbatim
+     if requantize:
+         ...
+     else:
+         emb_tag_eff = emb_tag
+         layer_words_eff = layer_words
+-        if not homogeneous and not args.allow_mixed:
++        # WS26: mixed-native requires tags {2,3} only (WS2 4/5/6 zero-word
++        # scheme cannot encode mixing); refuse loudly otherwise.
++        mixed_native = (not homogeneous
++                        and (args.verbatim or args.allow_mixed)
++                        and emb_tag in (TAG_Q4K, TAG_Q6K)
++                        and all(((w >> (2 * i)) & 3) in (TAG_Q4K, TAG_Q6K)
++                                for w in layer_words for i in range(7)))
++        if not homogeneous and not (args.verbatim or args.allow_mixed):
+             print("\nERROR: per-layer tags are NOT homogeneous; v3 engine requires one "
+-                  "block size for all layers (fixed-stride walk). Qwen3-0.6B-Q4_K_M "
+-                  "mixes Q4_K/Q6_K per layer. Re-run with --requantize-q4k to emit a "
+-                  "homogeneous all-Q4_K artifact, --allow-mixed for a tooling-only "
+-                  "file, or supply a homogeneous GGUF.")
++                  "block size for all layers (fixed-stride walk). WS26: re-run "
++                  "with --verbatim (or --allow-mixed) to emit a mixed-native "
++                  "Q4_K/Q6_K file (padded uniform stride), --requantize-q4k "
++                  "for a homogeneous all-Q4_K artifact, or supply a "
++                  "homogeneous GGUF.")
+             sys.exit(2)
++        if not homogeneous and not mixed_native:
++            print("\nERROR: mixed tags outside {Q4_K,Q6_K} (or WS2 tag >=4 "
++                  "mixed with 2/3): WS26 mixed mode supports Q4_K/Q6_K "
++                  "mixing only.")
++            sys.exit(2)
+@@ layer write loop (~:341-362): padded uniform stride @@
+         off_layers = pad64(out)
+         layer_stride = 0
++        # WS26: mixed files pad every layer slot to this uniform pitch.
++        layer_stride_target = max(_layer_span(l) for l in range(n_layers)) if mixed_native else 0  # TODO: define _layer_span below
+         for l in range(n_layers):
+             layer_start = pad64(out)
+             ...
+             layer_end = pad64(out)
+             this_stride = layer_end - layer_start
++            if mixed_native:
++                pad = layer_stride_target - this_stride
++                assert pad >= 0, f"layer {l} span exceeds precomputed target"
++                if pad:
++                    out.write(b"\x00" * pad)
++                layer_end = layer_start + layer_stride_target
++                this_stride = layer_stride_target
+             if l == 0:
+                 layer_stride = this_stride
+             else:
+-                assert this_stride == layer_stride or args.allow_mixed, \
+-                    f"Layer {l} stride {this_stride} != {layer_stride} (non-homogeneous? use --requantize-q4k/--allow-mixed)"
++                assert this_stride == layer_stride or mixed_native, \
++                    f"Layer {l} stride {this_stride} != {layer_stride}"
+@@ flags (~:373) @@
+-        flags = FLAG_TIED_EMB | (FLAG_QK_NORM if has_qk_norm else 0) | FLAG_KQUANT | FLAG_SPECIALS
++        flags = FLAG_TIED_EMB | (FLAG_QK_NORM if has_qk_norm else 0) | FLAG_KQUANT | FLAG_SPECIALS | (FLAG_MIXED if mixed_native else 0)
+@@ _layer_span helper (insert before main loop; TODO verify) @@
++# TODO(verify): mirror of the writer chain below. Valid because every
++# layer starts 64B-aligned (pad64), so align64(x-layer_start)==align64(x)
++# -layer_start; per-layer assert above catches any drift. Norm sizes:
++# attn/ffn dim*4, q/k_norm head_dim*4 when present (HAS_QK_NORM global or
++# captured local -- wire to the has_qk_norm local in main()).
++def _layer_span(l):
++    mat_bytes = lambda rows, cols, t: rows * (cols // 256) * BLK_BYTES[t]
++    pos = (has_qk_norm ? head_dim*4*2 : 0) + dim*4*2  # TODO: python ternary
++    for i, (suffix, _shape) in enumerate(LAYER_MATS):
++        pos = align64(pos)
++        t = tag_of(f"blk.{l}.{suffix}.weight")
++        pos += mat_bytes(LAYER_MATS[i][1][0], LAYER_MATS[i][1][1], t)
++    return align64(pos)
+@@ summary print (~:396) @@
+-    print(f"  Format       : .asmbin v3 (flags=0x{flags:x} KQUANT, homogeneous={homogeneous}, requantize_q4k={requantize})")
++    print(f"  Format       : .asmbin v3 (flags=0x{flags:x} KQUANT, homogeneous={homogeneous}, mixed={mixed_native}, requantize_q4k={requantize})")
+
+diff --git a/scripts/verify_ref.py b/scripts/verify_ref.py
+--- a/scripts/verify_ref.py
++++ b/scripts/verify_ref.py
+@@ header parse (~:60-82) @@
+         self.fp16_scales = bool(self.flags & 4) or (self.version >= 2)
+         self.qk_norm = bool(self.flags & 2)  # FLAG_QK_NORM: per-layer q/k norms present
++        self.mixed = self.version == 3 and bool(self.flags & 32)  # WS26
++        self.off_kinds = (struct.unpack_from("<Q", self.buf, 112)[0]
++                          if self.version == 3 else 0)
+         self.scale_bytes = 2 if self.fp16_scales else 4
+@@ _load_weights (~:123-125): build v3 oracle @@
+     def _load_weights(self):
+         if self.version == 3:
+-            return  # packed K-quant weights; header/tokenizer only
++            self._load_weights_v3()
++            return
+         ...existing v1/v2 path unchanged...
++
++    # WS26: v3 oracle. Mirrors the loader recipe exactly (uniform stride,
++    # norms, align64 chain, per-tensor tag decode); dequant via
++    # gguf_import (WS1-verified vs asm kernels: dequant max_abs 0.0).
++    def _load_weights_v3(self):
++        from gguf_import import dequant_q4_k, dequant_q6_k
++        assert self.flags & 8, "v3 without KQUANT"
++        kt = self.off_kinds
++        assert 0 < kt < self.file_size, "kind table outside file"
++        self.emb_tag = self.buf[kt]
++        assert 2 <= self.emb_tag <= 6
++        words = struct.unpack_from(f"<{self.n_layers}H", self.buf, kt + 1)
++        BLK = {2: 144, 3: 210, 4: 176, 5: 84, 6: 110}
++        def fields(w):
++            return [(w >> (2 * i)) & 3 for i in range(7)]
++        if self.mixed:
++            assert self.emb_tag in (2, 3), "WS26 mixed: embed tag must be 2/3"
++            for w in words:
++                assert all(f in (2, 3) for f in fields(w)), f"mixed field reject word=0x{w:04x}"
++        elif self.emb_tag >= 4:      # WS2 zero-word scheme
++            assert all(w == 0 for w in words)
++        else:                        # frozen homogeneous
++            assert all(w == words[0] for w in words)
++        def tag_of(word, i):
++            f = (word >> (2 * i)) & 3
++            return self.emb_tag if f == 0 else f   # field 0 -> embed (WS2)
++        def matview(off, rows, cols, tag):
++            rb = cols // 256 * BLK[tag]
++            raw = np.frombuffer(self.buf, dtype=np.uint8,
++                                count=rows * rb, offset=off)
++            return (raw.reshape(rows, rb), tag, cols)
++        self.emb_mat = matview(self.off_embed, self.vocab_size, self.dim, self.emb_tag)
++        self.final_norm = np.frombuffer(self.buf, dtype="<f4", count=self.dim,
++                                         offset=self.off_final_norm)
++        self.layers = []
++        for l in range(self.n_layers):
++            pos = self.off_layers + l * self.layer_stride
++            in_norm = np.frombuffer(self.buf, dtype="<f4", count=self.dim, offset=pos); pos += self.dim * 4
++            if self.qk_norm:
++                q_norm = np.frombuffer(self.buf, dtype="<f4", count=self.head_dim, offset=pos); pos += self.head_dim * 4
++                k_norm = np.frombuffer(self.buf, dtype="<f4", count=self.head_dim, offset=pos); pos += self.head_dim * 4
++            else:
++                q_norm = k_norm = None
++            post_norm = np.frombuffer(self.buf, dtype="<f4", count=self.dim, offset=pos); pos += self.dim * 4
++            mats = []
++            for i, (rows, cols) in enumerate([(self.q_dim, self.dim), (self.kv_dim, self.dim),
++                                              (self.kv_dim, self.dim), (self.dim, self.q_dim),
++                                              (self.hidden_dim, self.dim), (self.hidden_dim, self.dim),
++                                              (self.dim, self.hidden_dim)]):
++                pos = align64(pos)
++                mats.append(matview(pos, rows, cols, tag_of(words[l], i)))
++                pos += mats[-1][0].nbytes
++            self.layers.append({"in_norm": in_norm, "q_norm": q_norm, "k_norm": k_norm,
++                                "post_norm": post_norm,
++                                "mats": mats})  # [q,k,v,o,gate,up,down]
++        # TODO(perf): lm-head dequantizes embed once below (~622MB f32 @0.6B,
++        # test-only). Revisit packed-on-demand before 1.7B oracle runs.
++        self._emb_dq = None
++    @staticmethod
++    def _dq(mat):
++        """(packed, tag, cols) -> f32 [rows, cols]; v3 oracle dequant."""
++        from gguf_import import dequant_q4_k, dequant_q6_k, dequant_q5_k, dequant_q2_k, dequant_q3_k
++        raw, tag, cols = mat
++        tot = raw.size
++        if tag == 2: a = dequant_q4_k(raw.tobytes(), tot)
++        elif tag == 3: a = dequant_q6_k(raw.tobytes(), tot)
++        elif tag == 4: a = dequant_q5_k(raw.tobytes(), tot)
++        elif tag == 5: a = dequant_q2_k(raw.tobytes(), tot)
++        else: a = dequant_q3_k(raw.tobytes(), tot)
++        return a.reshape(-1, cols).astype(np.float32)
++    def _mv(self, mat, x):
++        return self._dq(mat) @ x.astype(np.float32)
+@@ forward_token: v3 dispatch with Q8 fallback (~:246-304) @@
+     def forward_token(self, token_id, pos, k_cache, v_cache, compute_logits=True):
+         # Embedding dequantization
+-        x = (
+-            self.emb_q[token_id].reshape(-1, 32).astype(np.float32)
+-            * self.emb_s[token_id][:, None]
+-        ).reshape(-1)
++        if self.version == 3:
++            x = self._dq(self.emb_mat)[token_id]
++        else:
++            x = (
++                self.emb_q[token_id].reshape(-1, 32).astype(np.float32)
++                * self.emb_s[token_id][:, None]
++            ).reshape(-1)
+@@ inside layer loop: replace 7 matvec sites @@
+-            q = self.matvec_q8_f32(*L["q_proj"], h).reshape(self.n_heads, self.head_dim)
+-            k = self.matvec_q8_f32(*L["k_proj"], h).reshape(self.n_kv_heads, self.head_dim)
+-            v = self.matvec_q8_f32(*L["v_proj"], h).reshape(self.n_kv_heads, self.head_dim)
++            if self.version == 3:
++                q = self._mv(L["mats"][0], h).reshape(self.n_heads, self.head_dim)
++                k = self._mv(L["mats"][1], h).reshape(self.n_kv_heads, self.head_dim)
++                v = self._mv(L["mats"][2], h).reshape(self.n_kv_heads, self.head_dim)
++            else:
++                q = self.matvec_q8_f32(*L["q_proj"], h).reshape(self.n_heads, self.head_dim)
++                k = self.matvec_q8_f32(*L["k_proj"], h).reshape(self.n_kv_heads, self.head_dim)
++                v = self.matvec_q8_f32(*L["v_proj"], h).reshape(self.n_kv_heads, self.head_dim)
+-            x = x + self.matvec_q8_f32(*L["o_proj"], att_out.reshape(-1))
++            x = x + (self._mv(L["mats"][3], att_out.reshape(-1)) if self.version == 3
++                     else self.matvec_q8_f32(*L["o_proj"], att_out.reshape(-1)))
+-            gate = self.matvec_q8_f32(*L["gate_proj"], h2)
+-            up = self.matvec_q8_f32(*L["up_proj"], h2)
++            if self.version == 3:
++                gate = self._mv(L["mats"][4], h2); up = self._mv(L["mats"][5], h2)
++            else:
++                gate = self.matvec_q8_f32(*L["gate_proj"], h2)
++                up = self.matvec_q8_f32(*L["up_proj"], h2)
+-            x = x + self.matvec_q8_f32(*L["down_proj"], act)
++            x = x + (self._mv(L["mats"][6], act) if self.version == 3
++                     else self.matvec_q8_f32(*L["down_proj"], act))
+@@ lm head (~:301-304) @@
+         if not compute_logits:
+             return None
+         x = self.rmsnorm(x, self.final_norm, self.rms_norm_eps)
+-        return self.matvec_q8_f32(self.emb_q, self.emb_s, x)
++        if self.version == 3:
++            if self._emb_dq is None:
++                self._emb_dq = self._dq(self.emb_mat)
++            return self._emb_dq @ x
++        return self.matvec_q8_f32(self.emb_q, self.emb_s, x)
++# TODO(oracle-tolerance): harness prints max_abs/mean/cos without asserting
++# thresholds; expect ~1e-5 abs vs asm (accumulation order). Confirm
++# empirically against the mixed artifact (--compare-asm) before gating CI.

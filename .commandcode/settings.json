@@ -37,7 +37,8 @@
       "Bash(git -C ~/.commandcode/worktrees/llm.asm/* log:*)",
       "Bash(ls ~/.commandcode/worktrees/llm.asm/*:*)",
       "Bash(ls ~/.commandcode/worktrees/llm.asm/**:*)",
-      "Bash(tail:*)"
+      "Bash(tail:*)",
+      "mcp__bench-analysis__bench_health"
     ],
     "deny": [],
     "defaultMode": "default"

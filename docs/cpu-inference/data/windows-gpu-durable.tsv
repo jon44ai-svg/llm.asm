@@ -1,0 +1,9 @@
+quant	backend	threads	ngl	prompt_tokens	generated_tokens	repetitions	pp_test	pp_tok_s	pp_stdev	tg_test	tg_tok_s	tg_stdev	device
+Q8_0	CPU	4	0	512	128	3	pp512	36.20	0.18	tg128	13.46	3.98	ggml-cpu-haswell
+Q8_0	CPU	4	0	2048	64	2	pp2048	27.26	1.75	tg64	8.61	0.42	ggml-cpu-haswell
+Q8_0	Vulkan		99	512	128	3	pp512	71.30	8.13	tg128	11.34	0.45	AMD Radeon(TM) Vega 8 Graphics
+Q8_0	Vulkan		99	2048	64	2	pp2048	60.33	3.31	tg64	12.36	3.24	AMD Radeon(TM) Vega 8 Graphics
+Q4_K_M	CPU	4	0	512	128	3	pp512	60.13	0.55	tg128	11.64	2.16	ggml-cpu-haswell
+Q4_K_M	CPU	4	0	2048	64	2	pp2048	44.03	0.24	tg64	15.69	0.44	ggml-cpu-haswell
+Q4_K_M	Vulkan		99	512	128	3	pp512	149.02	30.49	tg128	23.08	0.56	AMD Radeon(TM) Vega 8 Graphics
+Q4_K_M	Vulkan		99	2048	64	2	pp2048	104.87	14.72	tg64	25.41	1.86	AMD Radeon(TM) Vega 8 Graphics

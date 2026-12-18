@@ -1,0 +1,13 @@
+timestamp	model	component	threads	metric	value	unit	status	elapsed_s	note
+2026-12-11T23:43:56.459623Z	/home/jon/code/withcursor/llm.asm/models/gguf/Qwen3-0.6B-Q4_K_M.gguf	llama-bench	2	pp256_tok_s	68.31	tok/s	OK	22.91	sd=2.78 reps=3 pp256/tg64
+2026-12-11T23:43:56.459623Z	/home/jon/code/withcursor/llm.asm/models/gguf/Qwen3-0.6B-Q4_K_M.gguf	llama-bench	2	tg64_tok_s	28.23	tok/s	OK	22.91	sd=3.09 reps=3 pp256/tg64
+2026-12-11T23:43:56.459623Z	/home/jon/code/withcursor/llm.asm/models/gguf/Qwen3-0.6B-Q4_K_M.gguf	llama-bench	4	pp256_tok_s	75.10	tok/s	OK	20.33	sd=2.19 reps=3 pp256/tg64
+2026-12-11T23:43:56.459623Z	/home/jon/code/withcursor/llm.asm/models/gguf/Qwen3-0.6B-Q4_K_M.gguf	llama-bench	4	tg64_tok_s	33.64	tok/s	OK	20.33	sd=1.27 reps=3 pp256/tg64
+2026-12-11T23:43:56.459623Z	/home/jon/code/withcursor/llm.asm/models/gguf/Qwen3-0.6B-Q4_K_M.gguf	llama-bench	8	pp256_tok_s	60.46	tok/s	OK	42.15	sd=4.50 reps=3 pp256/tg64
+2026-12-11T23:43:56.459623Z	/home/jon/code/withcursor/llm.asm/models/gguf/Qwen3-0.6B-Q4_K_M.gguf	llama-bench	8	tg64_tok_s	9.52	tok/s	OK	42.15	sd=4.31 reps=3 pp256/tg64
+2026-12-11T23:43:56.459623Z	/home/jon/code/withcursor/llm.asm/models/gguf/Qwen3-0.6B-Q4_K_M.gguf	llama-perplexity	4	ppl	16.5884	ppl	OK	11.87	wikitext2-valid 32KB slice chunks=1 ctx=512
+2026-12-11T23:43:56.459623Z	/home/jon/code/withcursor/llm.asm/models/gguf/Qwen3-0.6B-Q4_K_M.gguf	eval-small-models	4	pass	TIMEOUT	-	TIMEOUT	20.1	smoke timeout 20s
+2026-12-11T23:57:04.802057Z	/home/jon/code/withcursor/llm.asm/models/gguf/Qwen3-0.6B-Q4_K_M.gguf	llama-bench	4	pp256_tok_s	95.39	tok/s	OK	17.0	sd=1.07 reps=3 pp256/tg64
+2026-12-11T23:57:04.802057Z	/home/jon/code/withcursor/llm.asm/models/gguf/Qwen3-0.6B-Q4_K_M.gguf	llama-bench	4	tg64_tok_s	37.30	tok/s	OK	17.0	sd=0.18 reps=3 pp256/tg64
+2026-12-11T23:57:04.802057Z	/home/jon/code/withcursor/llm.asm/models/gguf/Qwen3-0.6B-Q4_K_M.gguf	llama-perplexity	4	ppl	16.5884	ppl	OK	8.69	wikitext2-valid 32KB slice chunks=1 ctx=512
+2026-12-11T23:57:04.802057Z	/home/jon/code/withcursor/llm.asm/models/gguf/Qwen3-0.6B-Q4_K_M.gguf	eval-small-models	4	pass	TIMEOUT	-	TIMEOUT	45.06	smoke timeout 45s

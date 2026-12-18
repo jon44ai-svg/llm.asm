@@ -1,0 +1,681 @@
+# WS20 PREP — plausible patch sketch for LFM2 hybrid (conv + attention) support.
+# NOT APPLIED. Design-only deliverable; see lfm2-design.md in this directory.
+# Hunks marked TODO are uncertain pending Gate G0 (GGUF tensor probe dump):
+#   - all lfm2 tensor *names* (ssm_*/conv_* candidates in export_gguf.py)
+#   - conv_dim C, kernel Kc, hidden FFN size (header values come from GGUF kv)
+#   - per-head out-norm weight shape/placement, "gated attention" tensor (P4)
+#   - double-gated reading (b): second conv sub-block per layer, if present
+#   - tap order in dw_conv1d (Gate G1 decides between the two orders)
+# Context lines are copied from the current files read during prep; line
+# numbers in @@ headers are approximate anchors, not exact.
+# Scope strictly: shared/transformer.asm, shared/constants.inc,
+# scripts/export_gguf.py. Kernel dw_conv1d is sketched inside transformer.asm
+# for locality; moving it to a new shared/conv.asm + matmul.asm-adjacent home
+# is an implementer choice (TODO).
+
+diff --git a/shared/constants.inc b/shared/constants.inc
+--- a/shared/constants.inc
++++ b/shared/constants.inc
+@@ flags @@
+ %define HDR_FLAG_KQUANT     8           ; v3: native Q4_K/Q6_K (see matmul.asm v3)
+ %define HDR_FLAG_SPECIALS   16          ; WS5: header extension bytes 128..155
+                                         ; carry {im_start,im_end,think_start,
+                                         ; think_end,nl,nl2} u32; EOS stays at
+                                         ; HDR_EOS_1/2. Absent id = 0xFFFFFFFF.
++%define HDR_FLAG_HYBRID     32          ; WS20: heterogeneous layer kinds
++                                        ; (ATTN/CONV, arch lfm2). Kind bytes
++                                        ; appended after the v3 tag words in
++                                        ; the kind table; conv recipe replaces
++                                        ; the attn recipe on CONV layers.
+ 
+@@ WS5 extension @@
+ %define HDR_SPECIALS_FLAGS      152     ; u32 reserved (0 this revision)
+ %define HDR_SPECIALS_SIZE       256     ; required file_size when flag set
+ %define TOK_ABSENT              0xFFFFFFFF
++
++; --- WS20 hybrid extension (bytes 156..167, gated by HDR_FLAG_HYBRID) -----
++; Bytes 156..255 are reserved zero in every pre-WS20 file. Written only when
++; the flag is set; legacy files never carry them.
++%define HDR_EXT_CONV_DIM        156     ; u32 depthwise-conv channel count C
++%define HDR_EXT_CONV_KERNEL     160     ; u32 conv kernel length Kc (>=1)
++%define HDR_EXT_N_ATTN          164     ; u32 number of ATTN layers (<= n_layers)
++%define LAYER_KIND_ATTN         0
++%define LAYER_KIND_CONV         1
+ 
+@@ CTX struct (append-only) @@
+ %define CTX_NL2             436         ; uint32 "\n\n" piece (TOK_ABSENT = none)
+-%define CTX_SIZE            440
++; WS20 hybrid fields (appended at the then-current CTX_SIZE; deliberately
++; NOT in the CTX_BUF_* block — the reloc loop hardcodes 20 contiguous buffer
++; pointers from CTX_BUF_X).
++%define CTX_HYBRID          440         ; uint32: 1 = HDR_FLAG_HYBRID set
++%define CTX_CONV_DIM        444         ; uint64 C
++%define CTX_CONV_KERNEL     452         ; uint64 Kc
++%define CTX_N_ATTN          460         ; uint64 attn-slot count (KV sizing)
++%define CTX_LAYER_KIND_PTR  468         ; ptr: uint8 kind per layer (kind table)
++%define CTX_BUF_CONV_IN     476         ; ptr: [C] conv input slice (arena)
++%define CTX_BUF_CONV_GATE   484         ; ptr: [C] gate slice, adjacent to _IN
++%define CTX_BUF_CONV_Y      492         ; ptr: [C] conv output pre-gate
++%define CTX_CONV_STATE      500         ; ptr: [n_conv][C][Kc-1] f32 ring state
++%define CTX_SIZE            508
+
+diff --git a/shared/transformer.asm b/shared/transformer.asm
+--- a/shared/transformer.asm
++++ b/shared/transformer.asm
+@@ externs @@
+ extern rmsnorm_avx2
+ extern softmax_avx2
+ extern silu_mul_avx2
+ extern vec_add_avx2
++; TODO-G0/P4 only: extern sigmoid_mul_avx2   ; if gated-attention tensor exists
+ 
+@@ model_init: after .specials_done, before HDR_RMS_EPS load @@
+ .specials_done:
++    ; --- WS20 hybrid extension (bytes 156..167, flag-gated) ----------------
++    ; DDR: dword stores only (packed u32 CTX fields); qword fields below are
++    ; 8-byte aligned slots appended after CTX_NL2.
++    xor     ecx, ecx
++    test    dword [r15 + HDR_FLAGS], HDR_FLAG_HYBRID
++    jz      .hybrid_done
++    cmp     r14, HDR_SPECIALS_SIZE
++    jb      .err_bad_hdr
++    mov     dword [rbx + CTX_HYBRID], 1
++    mov     eax, [r15 + HDR_EXT_CONV_DIM]
++    test    eax, eax
++    jz      .err_bad_hdr
++    mov     [rbx + CTX_CONV_DIM], rax
++    mov     eax, [r15 + HDR_EXT_CONV_KERNEL]
++    cmp     eax, 1
++    jb      .err_bad_hdr
++    cmp     eax, 8                          ; TODO-G0: cap after seeing Kc
++    ja      .err_bad_hdr
++    mov     [rbx + CTX_CONV_KERNEL], rax
++    mov     eax, [r15 + HDR_EXT_N_ATTN]
++    test    eax, eax
++    jz      .err_bad_hdr
++    cmp     rax, [rbx + CTX_N_LAYERS]
++    ja      .err_bad_hdr
++    mov     [rbx + CTX_N_ATTN], rax
++.hybrid_done:
+     mov     eax, [r15 + HDR_RMS_EPS]
+     mov     [rbx + CTX_RMS_EPS], eax
+@@ v3 kind-table span (§6.1: 1+2L, or 1+3L under HYBRID) @@
+     mov     r11, [rbx + CTX_N_LAYERS]
+     add     r11, r11
+     add     r11, 1                            ; 1 + 2L bytes
++    cmp     dword [rbx + CTX_HYBRID], 0         ; TODO: verify rbx field set
++    je      .kinds_span_ok                      ; before this point — in the
++    add     r11, [rbx + CTX_N_LAYERS]           ; real patch, parse HYBRID
++.kinds_span_ok:                                 ; ext BEFORE the v3 gate.
+     call    span_in_file
+@@ after kind-table resolution (.v3_done), HYBRID kind-byte validation @@
+ .v3_done:
++    cmp     dword [rbx + CTX_HYBRID], 0
++    je      .hybrid_kinds_done
++    ; CTX_LAYER_KIND_PTR = kinds + 1 + 2L; count ATTN bytes, each <= 1.
++    mov     rax, [rbx + CTX_LAY_KINDS]
++    mov     rcx, [rbx + CTX_N_LAYERS]
++    lea     rax, [rax + rcx*2 + 1]
++    mov     [rbx + CTX_LAYER_KIND_PTR], rax
++    xor     r8d, r8d                            ; l
++    xor     r9d, r9d                            ; n_attn counted
++.hybrid_kind_lp:
++    cmp     r8, rcx
++    jae     .hybrid_kind_done
++    movzx   eax, byte [rax + r8]
++    cmp     eax, LAYER_KIND_CONV
++    ja      .err_bad_hdr
++    inc     r9d
++    cmp     eax, LAYER_KIND_ATTN
++    jne     .hybrid_kind_next
++    dec     r9d                                 ; count ATTN only (adjust:
++.hybrid_kind_next:                              ; sketch arithmetic TODO)
++    inc     r8
++    jmp     .hybrid_kind_lp
++.hybrid_kind_done:
++    cmp     r9, [rbx + CTX_N_ATTN]              ; TODO-G0: exact count check
++    jne     .err_bad_hdr
++.hybrid_kinds_done:
+ 
+     ; rax = absolute pointer, r11 = byte length, r15 = base, r14 = size.
+@@ homogeneity gate (.v3_hom_lp / .v3_ws2_lp): kind-aware TODO @@
++    ; TODO (kind-aware homogeneity): under HYBRID, CONV layers compare only
++    ; tag slots (in,out,gate,up,down); slots 2,3 (v,o positions) are unused
++    ; and must be skipped by BOTH the legacy loop above and the WS2 zero
++    ; check. Sketch: fetch kind byte for layer r8; if CONV, mask word with
++    ; 0xFF03-style mask before compare (slots 2,3 = bits 4..7 cleared).
++    ; Exact masking TODO at implementation time.
+@@ min-one-layer payload (§6.2 item 2) @@
++    ; TODO: under HYBRID compute attn_min (as today) and conv_min
++    ; (norms: attn_norm + [ffn_norm] [+ out_norm on ATTN only]; matrices:
++    ; in_proj [2C,D], out_proj [D,C], conv1d [C*Kc] f32, gate/up/down)
++    ; and require CTX_LAYER_STRIDE >= max(attn_min, conv_min).
+@@ arena: KV sizing (§6.2 item 3) @@
+     ; KV-cache: each is n_layers * max_seq * kv_dim * 4 bytes
+-    mov     rax, [rbx + CTX_N_LAYERS]
++    mov     rax, [rbx + CTX_N_LAYERS]
++    cmp     dword [rbx + CTX_HYBRID], 0
++    je      .kv_nlayers_ok
++    mov     rax, [rbx + CTX_N_ATTN]             ; compacted attention slots
++.kv_nlayers_ok:
+     mul     qword [rbx + CTX_MAX_SEQ]
+@@ arena: conv buffers after KV caches @@
+     ALLOC_BUF CTX_BUF_K_CACHE, rax
+     ALLOC_BUF CTX_BUF_V_CACHE, rax
++
++    ; WS20 conv buffers (HYBRID only): CONV_IN adjacent to CONV_GATE so the
++    ; fused [2C] in_proj write is contiguous (mirrors buf_q/k/v pattern).
++    cmp     dword [rbx + CTX_HYBRID], 0
++    je      .convbufs_done
++    mov     rax, [rbx + CTX_CONV_DIM]
++    shl     rax, 2                              ; C*4
++    ALLOC_BUF CTX_BUF_CONV_IN, rax
++    ALLOC_BUF CTX_BUF_CONV_GATE, rax
++    ALLOC_BUF CTX_BUF_CONV_Y, rax
++    ; state: n_conv * C * (Kc-1) * 4; n_conv = n_layers - n_attn
++    mov     rax, [rbx + CTX_N_LAYERS]
++    sub     rax, [rbx + CTX_N_ATTN]
++    mul     qword [rbx + CTX_CONV_DIM]
++    mov     rcx, [rbx + CTX_CONV_KERNEL]
++    dec     rcx
++    mul     rcx
++    shl     rax, 2
++    ALLOC_BUF CTX_CONV_STATE, rax
++.convbufs_done:
+ 
+     add     rbp, 63
+@@ arena reloc: second tiny loop (frozen 20-count untouched) @@
+ .reloc_lp:
+     add     [rcx], rax
+     add     rcx, 8
+     dec     edx
+     jnz     .reloc_lp
++
++    ; WS20: relocate the 4 conv pointers appended after the frozen block.
++    cmp     dword [rbx + CTX_HYBRID], 0
++    je      .reloc_conv_done
++    lea     rcx, [rbx + CTX_BUF_CONV_IN]
++    mov     edx, 4
++.reloc_conv_lp:
++    add     [rcx], rax
++    add     rcx, 8
++    dec     edx
++    jnz     .reloc_conv_lp
++.reloc_conv_done:
+ 
+@@ transformer_forward: frame 136 -> 152, new locals @@
+-    sub     rsp, 136
++    sub     rsp, 152                            ; WS20: +16B locals (still
++                                                ; 16B-aligned: 48+152+8=208)
+     ;   [rsp + 120]= layer_kv_base_bytes (l * max_seq * kv_dim * 4)
++    ;   [rsp + 128]= attn_slot (uint64; compacted KV index)
++    ;   [rsp + 136]= conv_slot (uint64)
++    ;   [rsp + 144]= p_out_norm (ATTN) / p_conv_w (CONV), uint64
+@@ after step 2 (RoPE cs), before .layer_lp: slot init + state reset @@
+     call    compute_rope_cs
+ 
++    ; WS20: slot counters + conv-state reset on pos==0 (exact restart;
++    ; anonymous arena is zero at init, this covers in-process reuse).
++    mov     qword [rsp + 128], 0
++    mov     qword [rsp + 136], 0
++    cmp     qword [rsp + 0], 0                  ; pos
++    jne     .conv_state_ready
++    cmp     dword [rbx + CTX_HYBRID], 0
++    je      .conv_state_ready
++    mov     rdi, [rbx + CTX_CONV_STATE]
++    mov     rax, [rbx + CTX_N_LAYERS]
++    sub     rax, [rbx + CTX_N_ATTN]
++    mul     qword [rbx + CTX_CONV_DIM]
++    mul     qword [rbx + CTX_CONV_KERNEL]       ; TODO: * (Kc-1) if Kc>1
++    shl     rax, 2
++    xor     ecx, ecx
++.conv_zero_lp:
++    cmp     rcx, rax
++    jae     .conv_state_ready
++    mov     dword [rdi + rcx], 0
++    add     rcx, 4
++    jmp     .conv_zero_lp
++.conv_state_ready:
++
+     ; 3. Transformer Layer Loop (l = 0 .. n_layers - 1)
+@@ .layer_lp: kind load + norm walk branch (recipe walk itself TODO) @@
+ .layer_lp:
+     mov     rax, [rsp + 16]
+     cmp     rax, [rbx + CTX_N_LAYERS]
+     jae     .layers_done
+ 
++    ; WS20: r13d = layer kind (0 ATTN when not hybrid). TODO: r13 is free at
++    ; loop top in the current code (recipe walk overwrites r12/r13 below);
++    ; if register pressure forces it, spill to a third new frame slot.
++    xor     r13d, r13d
++    cmp     dword [rbx + CTX_HYBRID], 0
++    je      .kind_loaded
++    mov     rcx, [rbx + CTX_LAYER_KIND_PTR]
++    movzx   r13d, byte [rcx + rax]
++.kind_loaded:
++
+     ; Compute all 11 tensor pointers for layer l (matching export_weights.py layout)
+     imul    rax, [rbx + CTX_LAYER_STRIDE]
+     add     rax, [rbx + CTX_LAYERS_PTR]
+ 
+     mov     [rsp + 24], rax             ; in_norm
++    ; TODO (norm walk): ATTN+HYBRID inserts attn_out_norm [head_dim] after
++    ; the (absent) q/k norms and before post_norm; CONV skips it. Sketch:
++    ;   test r13d,r13d / jz .conv_norms
++    ;   cmp dword [rbx+CTX_HYBRID],0 / je .attn_norms_done
++    ;   mov [rsp+144], rax_after_qknorms   ; p_out_norm
++    ;   add rax, head_dim*4
++    ; .attn_norms_done / .conv_norms:
++    ;   mov [rsp + 48], rax             ; post_norm (ffn_norm)
+@@ recipe walk: CONV branch TODO @@
++    ; TODO (CONV recipe walk): when r13d==CONV, walk instead:
++    ;   p_in_proj  -> [rsp+56]  ([2C, D], ALIGN64 from post_norm end)
++    ;   p_out_proj -> [rsp+64]  ([D, C],  ALIGN64 after in_proj)
++    ;   p_conv_w   -> [rsp+144] (F32 [C*Kc], no ALIGN64 needed beyond 64B
++    ;                            tensor-start convention; TODO-G0 layout)
++    ;   then gate/up/down slots [rsp+88/96/104] exactly as today.
++    ; Sketch branches to .conv_recipe_done; the ATTN walk below is unchanged.
+@@ 3a input RMSNorm is common; dispatch after it @@
+     call    rmsnorm_avx2
+ 
++    ; WS20 dispatch: CONV layers take the depthwise-conv mixer, then fall
++    ; into the shared MLP at §3h (.mlp_entry). ATTN path unchanged.
++    test    r13d, r13d
++    jz      .attn_mixer
++    jmp     .conv_block
++.attn_mixer:
++
+     ; --- 3b. Fused Q + K + V projection ... (unchanged) ---
+@@ 3e KV base: slot instead of l (ATTN path only) @@
+     ; layer_kv_base_bytes = l * max_seq * kv_dim * 4
+-    mov     rax, [rsp + 16]             ; l
++    mov     rax, [rsp + 16]             ; l
++    cmp     dword [rbx + CTX_HYBRID], 0
++    je      .kv_base_l
++    mov     rax, [rsp + 128]            ; attn_slot (compacted)
++.kv_base_l:
+@@ after 3f tp_gqa_attn / .att_done: attn_slot++ and P3 per-head out-norm @@
+ .att_done:
++    ; WS20: advance compacted attention slot (HYBRID only).
++    cmp     dword [rbx + CTX_HYBRID], 0
++    je      .attn_slot_done
++    inc     qword [rsp + 128]
++.attn_slot_done:
++
++    ; --- 3f2. WS20 per-head output RMSNorm over buf_att_out (P3) ----------
++    ; TODO-G0: only when the layer carries attn_out_norm (HYBRID+ATTN).
++    ; Mirrors the §3c QK-Norm loop; weight = p_out_norm [head_dim].
++    cmp     dword [rbx + CTX_HYBRID], 0
++    je      .out_norm_done
++    mov     r12, [rbx + CTX_BUF_ATT_OUT]
++    mov     r13, [rbx + CTX_N_HEADS]
++    mov     r14, [rbx + CTX_HEAD_DIM]
++    shl     r14, 2
++    test    r13, r13
++    jz      .out_norm_done
++.out_norm_lp:
++    mov     rdi, r12
++    mov     rsi, r12
++    mov     rdx, [rsp + 144]            ; p_out_norm
++    mov     rcx, [rbx + CTX_HEAD_DIM]
++    vmovss  xmm0, [rbx + CTX_RMS_EPS]
++    call    rmsnorm_avx2
++    add     r12, r14
++    dec     r13
++    jnz     .out_norm_lp
++.out_norm_done:
++    ; TODO-G0/P4: gated attention — if a gate tensor exists on ATTN layers,
++    ; insert here: A = A * sigmoid(h @ Wg^T) before the out-norm above.
++
+     ; --- 3g. Output projection + residual: buf_x += o_proj @ buf_att_out ---
+@@ §3h entry label (shared MLP) @@
+     ; --- 3h. Post-attention RMSNorm + SwiGLU MLP + residual ---
++.mlp_entry:
+     mov     rdi, [rbx + CTX_BUF_XB]
+     mov     rsi, [rbx + CTX_BUF_X]
+     mov     rdx, [rsp + 48]             ; post_norm
+@@ .done epilogue: frame size must match @@
+ .done:
+-    add     rsp, 136
++    add     rsp, 152
+     pop     r15
+@@ new block: .conv_block + dw_conv1d (place before gqa_attn_range) @@
++; ----------------------------------------------------------------------------
++; WS20 CONV mixer (LAYER_KIND_CONV). Entry state: buf_xb = RMSNorm(x,
++; in_norm); [rsp+56]=p_in_proj [2C,D]; [rsp+64]=p_out_proj [D,C];
++; [rsp+144]=p_conv_w [C*Kc] F32; rbx=g_ctx. Exits by falling into .mlp_entry
++; after buf_x += out and conv_slot++.
++; TODO-G0: tensor names/order (in|gate split), tap order (G1), variant (b)
++; second sub-block, and whether Win/Wout are packed-K (K%256) or Q8_0-route.
++; ----------------------------------------------------------------------------
++.conv_block:
++    ; fused in_proj: buf_conv_in[0..C) = in-slice, buf_conv_gate = gate-slice
++    ; (single tp_matmul_* call, M = 2C, K = D; kind dispatch mirrors §3b —
++    ; TODO: copy the .qkv_q8/.qkv tag-dispatch shape for slot [rsp+56]).
++    mov     rdi, [rsp + 56]
++    mov     rsi, [rbx + CTX_BUF_XB]
++    mov     rdx, [rbx + CTX_BUF_CONV_IN]
++    mov     rcx, [rbx + CTX_CONV_DIM]
++    add     rcx, rcx                        ; M = 2C
++    mov     r8,  [rbx + CTX_DIM]            ; K = D
++    ; TODO: dispatch call (tp_matmul_q8_0 / tp_matmul_kquant by CTX kind)
++    ; call    tp_matmul_kquant
++
++    ; P1: causal depthwise conv with per-layer ring state.
++    ;   state ptr = CTX_CONV_STATE + conv_slot*C*(Kc-1)*4
++    ;   y[c] = sum_j w[c*Kc+j] * in_c(t-(Kc-1-j))   ; j=Kc-1 is "now" [TODO-G1]
++    mov     rdi, [rbx + CTX_CONV_STATE]
++    mov     rax, [rbx + CTX_CONV_DIM]
++    mov     rcx, [rbx + CTX_CONV_KERNEL]
++    dec     rcx
++    imul    rax, rcx
++    shl     rax, 2
++    imul    rax, [rsp + 136]                ; conv_slot
++    add     rdi, rax
++    mov     rsi, [rbx + CTX_BUF_CONV_IN]
++    mov     rdx, [rsp + 144]                ; p_conv_w
++    mov     rcx, [rbx + CTX_CONV_DIM]
++    mov     r8,  [rbx + CTX_CONV_KERNEL]
++    mov     r9,  [rbx + CTX_BUF_CONV_Y]
++    call    dw_conv1d
++
++    ; P2: z = silu(y) * gate (existing kernel, same call shape as MLP)
++    mov     rdi, [rbx + CTX_BUF_CONV_Y]
++    mov     rsi, [rbx + CTX_BUF_CONV_GATE]
++    mov     rdx, [rbx + CTX_CONV_DIM]
++    call    silu_mul_avx2
++
++    ; out_proj + residual (dispatch mirrors §3g — TODO copy shape)
++    mov     rdi, [rsp + 64]
++    mov     rsi, [rbx + CTX_BUF_CONV_Y]
++    mov     rdx, [rbx + CTX_BUF_XB]
++    mov     rcx, [rbx + CTX_DIM]
++    mov     r8,  [rbx + CTX_CONV_DIM]
++    ; TODO: dispatch call
++    ; call    tp_matmul_kquant
++
++    mov     rdi, [rbx + CTX_BUF_X]
++    mov     rsi, [rbx + CTX_BUF_XB]
++    mov     rdx, [rbx + CTX_DIM]
++    call    vec_add_avx2
++
++    inc     qword [rsp + 136]               ; conv_slot++
++    jmp     .mlp_entry                      ; shared MLP (§3h onward)
++
++; ----------------------------------------------------------------------------
++; void dw_conv1d(float *state, const float *in, const float *w,
++;                uint64 C, uint64 Kc, float *out)
++; rdi=state [C][Kc-1] oldest-first (updated in place), rsi=in [C],
++; rdx=w [C][Kc], rcx=C, r8=Kc, r9=out [C].
++; Causal: tap j multiplies input at time t-(Kc-1-j); state holds the
++; previous Kc-1 inputs per channel. After computing out, shifts state
++; left by one and appends in[c]. Scalar v1 (C*Kc ~ 3K MACs/token);
++; AVX2 vectorisation over c is a later optimisation. TODO-G1: tap order.
++; ----------------------------------------------------------------------------
++dw_conv1d:
++    push    rbx
++    push    r12
++    push    r13
++    push    r14
++    push    r15
++    cmp     r8, 1
++    je      .dw_k1
++    xor     r12d, r12d                      ; c = 0
++.dw_c_lp:
++    cmp     r12, rcx
++    jae     .dw_done
++    ; acc = w[c][Kc-1] * in[c]  ("now" tap)                     TODO-G1
++    mov     rax, r12
++    imul    rax, r8
++    mov     eax, [rdx + rax*4]
++    vmovss  xmm0, [rsi + r12*4]
++    vmulss  xmm0, xmm0, [rdx + rax*4]
++    ; acc += sum_{j=0..Kc-2} w[c][j] * state[c][j]
++    xor     r13d, r13d
++    mov     r14, r12
++    dec     r14                             ; Kc-1 (r14 reused as tap count)
++.dw_tap_lp:
++    cmp     r13, r14
++    jae     .dw_shift
++    mov     rax, r12
++    imul    rax, r8
++    add     rax, r13
++    vmovss  xmm1, [rdx + rax*4]
++    vmovss  xmm2, [rdi + r12*4 + r13*4]     ; TODO: state is [c][Kc-1]
++    vfmadd231ss xmm0, xmm1, xmm2            ; packed per-channel — sketch
++    inc     r13                             ; addressing only (see TODO)
++    jmp     .dw_tap_lp
++.dw_shift:
++    ; shift state[c][0..Kc-2] left, append in[c] at [Kc-2]
++    xor     r13d, r13d
++.dw_sh_lp:
++    cmp     r13, r14
++    jae     .dw_store
++    mov     eax, [rdi + r12*4 + r13*4 + 4]
++    mov     [rdi + r12*4 + r13*4], eax
++    inc     r13
++    jmp     .dw_sh_lp
++.dw_store:
++    vmovss  [r9 + r12*4], xmm0
++    test    r14, r14
++    jz      .dw_next
++    vmovss  xmm1, [rsi + r12*4]
++    lea     r13, [r14 - 1]
++    vmovss  [rdi + r12*4 + r13*4], xmm1
++.dw_next:
++    inc     r12
++    jmp     .dw_c_lp
++.dw_k1:
++    xor     r12d, r12d
++.dw_k1_lp:
++    cmp     r12, rcx
++    jae     .dw_done
++    vmovss  xmm0, [rdx + r12*4]
++    vmulss  xmm0, xmm0, [rsi + r12*4]
++    vmovss  [r9 + r12*4], xmm0
++    inc     r12
++    jmp     .dw_k1_lp
++.dw_done:
++    pop     r15
++    pop     r14
++    pop     r13
++    pop     r12
++    pop     rbx
++    ret
+
+diff --git a/scripts/export_gguf.py b/scripts/export_gguf.py
+--- a/scripts/export_gguf.py
++++ b/scripts/export_gguf.py
+@@ flags @@
+ FLAG_TIED_EMB = 1
+ FLAG_QK_NORM = 2
+ FLAG_KQUANT = 8
+ FLAG_SPECIALS = 16
++FLAG_HYBRID = 32            # WS20: heterogeneous ATTN/CONV layers (lfm2)
+ HEADER_SIZE = 256  # WS5: 128B base + specials extension (see export_weights)
+
+@@ arch prefix (line ~230) @@
+     # Arch prefix: qwen3.* (Qwen3) vs llama.* (Llama-arch, e.g. SmolLM2).
+     # Llama GGUFs carry explicit key_length (head_dim); fall back to dim//n_heads.
+-    _p = "qwen3" if "qwen3.embedding_length" in g.kv else "llama"
++    # WS20: lfm2.* (Liquid hybrid conv+attention). TODO-G0: confirm kv keys
++    # (embedding_length / feed_forward_length / rope.freq_base spellings).
++    if "lfm2.embedding_length" in g.kv:
++        _p = "lfm2"
++    elif "qwen3.embedding_length" in g.kv:
++        _p = "qwen3"
++    else:
++        _p = "llama"
+     dim = int(g.kv[f"{_p}.embedding_length"])
+     hidden_dim = int(g.kv[f"{_p}.feed_forward_length"])
+     n_layers = int(g.kv[f"{_p}.block_count"])
+     n_heads = int(g.kv[f"{_p}.attention.head_count"])
+     n_kv_heads = int(g.kv[f"{_p}.attention.head_count_kv"])
+     head_dim = int(g.kv[f"{_p}.attention.key_length"]) if f"{_p}.attention.key_length" in g.kv else dim // n_heads
+     context = int(g.kv.get(f"{_p}.context_length", 40960))
+     rms_eps = float(g.kv[f"{_p}.attention.layer_norm_rms_epsilon"])
+     rope_theta = float(g.kv[f"{_p}.rope.freq_base"])
++
++    # WS20 hybrid probe (tensor-presence, never a hardcoded pattern).
++    # TODO-G0: replace candidate names with the probed GGUF inventory.
++    CONV_IN_GGUF = "ssm_in"        # or fused [2C] single tensor — G0 decides
++    CONV_GATE_GGUF = "ssm_gate"    # if separate tensor; else None
++    CONV_W_GGUF = "ssm_conv1d"     # F32 [Kc, C] expected
++    CONV_OUT_GGUF = "ssm_out"
++    OUT_NORM_GGUF = "attn_out_norm"  # [H] per-head output norm, ATTN layers
++    ATTN_GATE_GGUF = None          # TODO-G0/P4: set if gated-attention tensor found
++    hybrid = _p == "lfm2"  # TODO-G0: gate on probe, not arch string alone
++    layer_kinds = []
++    conv_dim = conv_kernel = n_attn = 0
++    if hybrid:
++        for l in range(n_layers):
++            has_attn = f"blk.{l}.attn_q.weight" in g.tensors
++            has_conv = f"blk.{l}.{CONV_IN_GGUF}.weight" in g.tensors or \
++                       f"blk.{l}.{CONV_W_GGUF}.weight" in g.tensors
++            assert has_attn != has_conv, (l, has_attn, has_conv)
++            layer_kinds.append(0 if has_attn else 1)   # 0=ATTN, 1=CONV
++        n_attn = layer_kinds.count(0)
++        assert 0 < n_attn < n_layers, n_attn
++        # TODO-G0: read C / Kc from the conv1d tensor shape (ggml dim order!)
++        # e.g. dims = g.tensors[f"blk.0.{CONV_W_GGUF}.weight"][0]; Kc, C = dims
++        conv_dim = dim           # [H] placeholder
++        conv_kernel = 3          # [H] placeholder
++        print(f"HYBRID lfm2: {n_layers - n_attn} CONV + {n_attn} ATTN, "
++              f"kinds={''.join(map(str, layer_kinds))}, C={conv_dim} Kc={conv_kernel}")
+@@ LAYER_MATS -> per-kind recipes @@
+     LAYER_MATS = [
+         ("attn_q", (q_dim, dim)),
+         ("attn_k", (kv_dim, dim)),
+         ("attn_v", (kv_dim, dim)),
+         ("attn_output", (dim, q_dim)),
+         ("ffn_gate", (hidden_dim, dim)),
+         ("ffn_up", (hidden_dim, dim)),
+         ("ffn_down", (dim, hidden_dim)),
+     ]
++    # WS20 CONV recipe. Tag-word slots mirror the loader: positions 0,1 =
++    # (in_proj, out_proj); positions 2,3 unused (0); positions 4,5,6 = MLP.
++    # TODO-G0: names/shapes = in_proj [2C, dim] (fused in+gate: exporter
++    # concatenates separate GGUF tensors here if the GGUF splits them),
++    # out_proj [dim, C]. The F32 conv1d taps are NOT in this list (copied
++    # verbatim like norms, after the matrices, exempt from homogeneity).
++    CONV_MATS = [
++        (CONV_IN_GGUF, (2 * conv_dim, dim)),
++        (CONV_OUT_GGUF, (dim, conv_dim)),
++        (None, None), (None, None),          # slots 2,3 unused
++        ("ffn_gate", (hidden_dim, dim)),
++        ("ffn_up", (hidden_dim, dim)),
++        ("ffn_down", (dim, hidden_dim)),
++    ] if hybrid else []
+@@ tag census loop: per-kind suffix lists @@
+     layer_words = []
+     homogeneous = True
+     for l in range(n_layers):
+         word = 0
+-        for i, (suffix, _shape) in enumerate(LAYER_MATS):
++        mats_l = CONV_MATS if (hybrid and layer_kinds[l] == 1) else LAYER_MATS
++        for i, (suffix, _shape) in enumerate(mats_l):
++            if suffix is None:
++                continue                      # unused CONV slot: word bits 0
+             t = tag_of(f"blk.{l}.{suffix}.weight")
+             if t != emb_tag:
+                 homogeneous = False
+             if not ws2_mode:
+                 word |= t << (2 * i)
+         layer_words.append(word)
+@@ requantize layer words: kind-aware TODO @@
+     if requantize:
+         emb_tag_eff = TAG_Q4K
+-        layer_words_eff = [0x2AAA] * n_layers  # 7 tags of 2 (0b10) per word
++        # TODO: CONV words = 0x2AAA with slots 2,3 zeroed (0x2AAA & ~0xF0);
++        # loader must skip unused slots in the homogeneity check (see
++        # transformer.asm sketch). ATTN words unchanged.
++        layer_words_eff = [0x2AAA] * n_layers
+@@ norm assertions: per-kind specs @@
+     for l in range(n_layers):
+         _norm_specs = [("attn_norm", [dim]), ("ffn_norm", [dim])]
+         if has_qk_norm:
+             _norm_specs += [("attn_q_norm", [head_dim]), ("attn_k_norm", [head_dim])]
++        if hybrid and layer_kinds[l] == 0:
++            # TODO-G0: per-head output norm, shape [head_dim] expected
++            _norm_specs += [(OUT_NORM_GGUF, [head_dim])]
++        # TODO-G0 variant (b): CONV layers may carry a second norm if the
++        # block stacks two gated-conv sub-blocks; add its spec here.
+         for suffix, nd in _norm_specs:
+             tname, dims, _ = tensor_raw_bytes(g, f"blk.{l}.{suffix}.weight")
+             assert tname == "F32" and dims == nd, (f"blk.{l}.{suffix}", tname, dims)
+@@ write loop: per-kind layer payload + uniform stride = max @@
+         off_layers = pad64(out)
+         layer_stride = 0
+         for l in range(n_layers):
+             layer_start = pad64(out)
+             p = f"blk.{l}"
+             copy_tensor(out, g, f"{p}.attn_norm.weight", out)
+-            if has_qk_norm:
+-                copy_tensor(out, g, f"{p}.attn_q_norm.weight", out)
+-                copy_tensor(out, g, f"{p}.attn_k_norm.weight", out)
++            if hybrid and layer_kinds[l] == 1:
++                # CONV norms: attn_norm only (+ TODO variant-b second norm)
++                pass
++            else:
++                if has_qk_norm:
++                    copy_tensor(out, g, f"{p}.attn_q_norm.weight", out)
++                    copy_tensor(out, g, f"{p}.attn_k_norm.weight", out)
++                if hybrid:
++                    # order MUST match loader walk: q/k norms, out_norm,
++                    # ffn_norm. TODO-G0 placement if probed order differs.
++                    copy_tensor(out, g, f"{p}.{OUT_NORM_GGUF}.weight", out)
+             copy_tensor(out, g, f"{p}.ffn_norm.weight", out)
+-            for suffix, _shape in LAYER_MATS:
++            mats_l = CONV_MATS if (hybrid and layer_kinds[l] == 1) else LAYER_MATS
++            # TODO: fused in+gate concat when the GGUF stores two tensors:
++            # write blk.l.ssm_in then blk.l.ssm_gate back-to-back (no pad64
++            # between) so the engine's single M=2C call reads them fused.
++            for suffix, _shape in mats_l:
++                if suffix is None:
++                    continue
+                 pad64(out)
+                 copy_tensor_maybe_requant(out, g, f"{p}.{suffix}.weight", requantize)
++            if hybrid and layer_kinds[l] == 1:
++                pad64(out)
++                copy_tensor(out, g, f"{p}.{CONV_W_GGUF}.weight", out)  # F32 taps
++                # TODO variant (b): second sub-block tensors + norm here.
+             layer_end = pad64(out)
+             this_stride = layer_end - layer_start
+-            if l == 0:
+-                layer_stride = this_stride
+-            else:
+-                assert this_stride == layer_stride or args.allow_mixed, \
+-                    f"Layer {l} stride {this_stride} != {layer_stride} (non-homogeneous? use --requantize-q4k/--allow-mixed)"
++            if hybrid:
++                # uniform stride = max over kinds; smaller layers keep zero
++                # padding to the same stride (loader walk unchanged). The
++                # header records the final stride — but layers are written
++                # sequentially, so buffer per-kind sizes first (TODO:
++                # precompute payload sizes, then pad each layer to stride).
++                layer_stride = max(layer_stride, this_stride)
++            elif l == 0:
++                layer_stride = this_stride
++            else:
++                assert this_stride == layer_stride or args.allow_mixed, \
++                    f"Layer {l} stride {this_stride} != {layer_stride} (non-homogeneous? use --requantize-q4k/--allow-mixed)"
+@@ kind table + flags + header ext @@
+         # Kind table at tail: [embed tag][layer0 word]...[layerN-1 word]
+         off_kinds = pad64(out)
+         kinds = bytes([emb_tag_eff]) + b"".join(struct.pack("<H", w) for w in layer_words_eff)
++        if hybrid:
++            kinds += bytes(layer_kinds)       # WS20: kind bytes after words
+         out.write(kinds)
+         file_size = pad64(out)
+ 
+-        flags = FLAG_TIED_EMB | (FLAG_QK_NORM if has_qk_norm else 0) | FLAG_KQUANT | FLAG_SPECIALS
++        flags = FLAG_TIED_EMB | (FLAG_QK_NORM if has_qk_norm else 0) | FLAG_KQUANT | FLAG_SPECIALS
++        if hybrid:
++            flags |= FLAG_HYBRID
+@@ header patch: WS20 ext words at 156/160/164 @@
+         header = header[:112] + struct.pack("<Q", off_kinds) + header[120:]
++        if hybrid:
++            # bytes 156..167 currently zero (reserved tail): patch in place.
++            ext = struct.pack("<III", conv_dim, conv_kernel, n_attn)
++            header = header[:156] + ext + header[168:]
+         out.seek(0)
+         out.write(header)

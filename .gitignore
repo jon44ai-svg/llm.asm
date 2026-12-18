@@ -8,7 +8,7 @@
 build/
 runs/
 models/
-data/
+/data/
 checkpoints/
 .venv/
 __pycache__/

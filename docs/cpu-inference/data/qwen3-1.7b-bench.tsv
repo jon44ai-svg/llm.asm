@@ -1,0 +1,15 @@
+engine	model	quant	test	runs	median_tok_s	range	note
+asm-llm	qwen3-0.6b-q8_0	Q8_0	decode	3	33.82	33.72-34.32	clean host, load avg <0.2
+asm-llm	qwen3-0.6b-q8_0	Q8_0	prefill	3	44.86	41.81-44.86	clean host
+asm-llm	qwen3-1.7b-q8_0	Q8_0	decode	3	9.42	8.84-12.76	warm page cache
+asm-llm	qwen3-1.7b-q8_0	Q8_0	prefill	3	11.69	9.79-16.23	warm page cache
+llama.cpp	Qwen3-0.6B-Q4_K_M	Q4_K_M	pp512	3	89.13	88.08-90.18	
+llama.cpp	Qwen3-0.6B-Q4_K_M	Q4_K_M	tg128	3	36.04	35.42-36.66	
+llama.cpp	Qwen3-0.6B-Q4_K_M	Q4_K_M	pp2048	2	54.62	54.54-54.70	
+llama.cpp	Qwen3-0.6B-Q4_K_M	Q4_K_M	tg64	2	27.67	26.97-28.37	
+llama.cpp	Qwen3-1.7B-Q4_K_M	Q4_K_M	pp512	3	24.05	23.71-24.39	
+llama.cpp	Qwen3-1.7B-Q4_K_M	Q4_K_M	tg128	3	10.73	10.62-10.84	
+llama.cpp	Qwen3-1.7B-Q4_K_M	Q4_K_M	pp2048	2	19.93	17.26-22.60	
+llama.cpp	Qwen3-1.7B-Q4_K_M	Q4_K_M	tg64	2	6.32	5.79-6.85	
+asm-llm	qwen3-0.6b-q8_0	Q8_0	maxRSS_KB	1	626296	-	/usr/bin/time -f %M
+asm-llm	qwen3-1.7b-q8_0	Q8_0	maxRSS_KB	1	1793140	-	/usr/bin/time -f %M

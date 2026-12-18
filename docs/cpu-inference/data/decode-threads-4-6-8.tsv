@@ -1,0 +1,6 @@
+threads	rep	decode_tok_s	prefill_tok_s	decode_ms
+
+threads	median_tok_s	min	max
+4	30.20	29.18	35.76
+6	29.51	27.99	29.94
+8	25.20	18.52	29.48

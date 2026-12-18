@@ -1,0 +1,334 @@
+# WS28 PREP — patch SKETCH for INT8 Q4_K kernel. NOT APPLIED. Design only.
+# Companion: docs/cpu-inference/data/q4k-int8-design.md
+# Confidence: structure/register allocation are plausible but UNTESTED asm.
+# TODOs marked inline. Line numbers refer to the tree at design time
+# (shared/matmul.asm ~1430 lines, shared/threads.asm ~640 lines).
+#
+# Summary of hunks:
+#   H1 shared/matmul.asm: globals + rodata mask + .bss q8_xsum
+#   H2 shared/matmul.asm: q8_block_sums(K)  [after quantize_x_q8_0, ~line 216]
+#   H3 shared/matmul.asm: matmul_q4k_i8_range [new, after matmul_q4k_range ~line 1153]
+#   H4 shared/threads.asm: extern + quantize-once prologue in tp_matmul_kquant
+#   H5 shared/threads.asm: kind-1 dispatch sites -> i8 under FAST_Q8
+
+--- a/shared/matmul.asm
++++ b/shared/matmul.asm
+@@ header comment + globals @@
+ ; Compile-time modes:
+ ;   FAST_Q8=1 (default): Q8_0 x Q8_0 INT8xINT8 AVX2 (vpabsb + vpsignb +
+ ;                        vpmaddubsw + vpmaddwd + vcvtdq2ps + vfmadd231ps),
+ ;                        1-row sequential 4-block (128B) unrolled with
+ ;                        next-row software prefetch for max DRAM streaming BW.
+ ;                        Auto-detects v1 (fp32) and v2 (fp16) scales.
++;                        Q4_K additionally uses matmul_q4k_i8_range
++;                        (INT8 acts from quantize_x_q8_0 + q8_block_sums;
++;                        see v3 kernel section / WS28 design doc).
+ ;   FAST_Q8=0 (legacy) : Q8_0 x FP32 AVX2+FMA exact FP32-activation matmul,
+ ;                        auto-detects v1 (fp32) and v2 (fp16) scales.
++%if FAST_Q8
++global q8_block_sums
++global matmul_q4k_i8_range
++%endif
+
+--- a/shared/matmul.asm  (H1: rodata + bss, near existing kq_mask15 / q8_xs)
++++ b/shared/matmul.asm
+ section .rodata
+ align 32
+ kq_mask15: times 8 dw 15
++%if FAST_Q8
++align 32
++kq_mask0f8: times 32 db 0x0F        ; byte-wise nibble mask for i8 unpack
++kq_bias128: times 32 db 0x80        ; xi -> unsigned bias for vpsadbw sums
++%endif
+ section .text
+@@ .bss @@
+ %if FAST_Q8
+ alignb 64
+ q8_xq:        resb Q8_MAX_K
+ alignb 64
+ q8_xs:        resb (Q8_MAX_K / 32) * 4
++alignb 64
++q8_xsum:      resd (Q8_MAX_K / 32)   ; S_j = sum(xi) per 32-block (WS28)
+ %endif
+
+--- a/shared/matmul.asm  (H2: q8_block_sums, insert after quantize_x_q8_0 .qdone ret, ~line 215)
++++ b/shared/matmul.asm
++%if FAST_Q8
++; ----------------------------------------------------------------------------
++; void q8_block_sums(uint64 K)
++; rdi = K. Fills q8_xsum[b] = sum of signed xi over block b (32 elems).
++; MUST be called after quantize_x_q8_0, once per matmul call, before dispatch.
++; Method: bias xi by +128, vpsadbw unsigned sums, subtract 32*128=4096.
++; TODO(verify): vpsadbw lane layout (4x u64) + horizontal add sequence.
++; TODO(perf): fuse into quantize_x_q8_0 once the Q8 path proves unaffected.
++; ----------------------------------------------------------------------------
++q8_block_sums:
++    cmp     rdi, Q8_MAX_K
++    jbe     .ks_kcap_ok
++    mov     edi, Q8_MAX_K
++.ks_kcap_ok:
++    and     rdi, -32                    ; match quantize_x_q8_0 clamp
++    shr     rdi, 5                      ; nb = K / 32
++    lea     r8, [rel q8_xq]
++    lea     r9, [rel q8_xsum]
++    vmovdqa ymm10, [rel kq_bias128]
++    vxorps  ymm11, ymm11, ymm11         ; zero for vpsadbw
++    xor     eax, eax                    ; b = 0
++    xor     edx, edx                    ; byte offset
++.ks_lp:
++    cmp     rax, rdi
++    jae     .ks_done
++    vmovdqa ymm0, [r8 + rdx]
++    vpaddb  ymm0, ymm0, ymm10           ; xi + 128 (unsigned 1..255)
++    vpsadbw ymm0, ymm0, ymm11           ; 4x u64 sums of 8 biased bytes
++    vextracti128 xmm1, ymm0, 1
++    vpaddq  xmm0, xmm0, xmm1            ; 2x u64
++    vpshufd xmm1, xmm0, 0x4E
++    vpaddq  xmm0, xmm0, xmm1            ; low u64 = total biased sum
++    vmovq   rax2_placeholder, xmm0      ; TODO: actual scalar move (see below)
++    sub     rax2_placeholder, 4096
++    mov     [r9 + rax*4], rax2_placeholderd  ; TODO: index reg live-range fix
++    add     rdx, 32
++    inc     rax
++    jmp     .ks_lp
++.ks_done:
++    ret
++%endif
++; NOTE(sketch): the block-index register (rax) and the scalar sum register
++; collide above (|rax2_placeholder|). Real implementation: keep block index
++; in e.g. r10d and byte offset in edx, move sum via vmovq r11, xmm0.
++; Left broken-with-TODO here deliberately: sketch, not assembled code.
+
+--- a/shared/matmul.asm  (H3: matmul_q4k_i8_range, insert after matmul_q4k_range .mq4_done ret, ~line 1153)
++++ b/shared/matmul.asm
++%if FAST_Q8
++; ----------------------------------------------------------------------------
++; void matmul_q4k_i8_range(const void *W, const float *x_unused, float *out,
++;                          uint64 K, uint64 r0, uint64 r1)
++; INT8-activation Q4_K matmul (WS28). Requires quantize_x_q8_0(x,K) +
++; q8_block_sums(K) to have run once before dispatch.
++; Math per sub-block j: acc += sx_j*(d*sc_j*P_j - dmin*mn_j*S_j),
++;   P_j = sum(xi*q) via ONE vpmaddubsw(q_u8, xi_i8)/vpmaddwd chain,
++;   S_j = q8_xsum[j] (precomputed activation sum, row-independent).
++; Overflow: |pair| <= 3810 << int16 sat; |quad| <= 7620; |P_j| <= 60960;
++; |S_j| <= 4064. Exact given xi. See q4k-int8-design.md sections 1-3.
++; Regs: rbp=row base, r15=blk ptr, rbx=aux, r12=q8_xq ptr, [rsp]=q8_xs ptr,
++;       r13=nb (K/256), r14=rows_left. ymm14=fp32 acc, xmm15=scalar corr.
++;       q4k_sc_mn clobbers r11/eax, outputs r9d=sc r10d=mn (rbx=aux, ecx=j).
++; TODO(perf): rotate 4 fp32 accs by j&3 (latency); share packed load lo/hi;
++;       inline q4k_sc_mn / stack-cache 8 coef pairs per block; prefetcht0
++;       next block; 2-row unroll reusing unpacked q.
++; ----------------------------------------------------------------------------
++matmul_q4k_i8_range:
++    push    rbx
++    push    rbp
++    push    r12
++    push    r13
++    push    r14
++    push    r15
++    sub     rsp, 8                      ; [rsp] = q8_xs ptr (survives sc_mn)
++    mov     r13, rcx
++    shr     r13, 8                      ; nb = K/256
++    mov     r14, r9
++    sub     r14, r8                     ; rows_left
++    jle     .mi8_done
++    lea     r12, [rel q8_xq]
++    lea     rax, [rel q8_xs]
++    mov     [rsp], rax
++    mov     r15, r8
++    imul    r15, r13
++    imul    r15, 144
++    add     r15, rdi                    ; w_cur row start (rdi=W)
++    lea     rdx, [rdx + r8*4]           ; out_cur
++    mov     rbp, r15                    ; row start base (survives)
++    vpbroadcastw ymm13, [rel q8_one16]  ; 16x int16(1) for vpmaddwd
++.mi8_row:
++    mov     r15, rbp
++    vxorps  ymm14, ymm14, ymm14         ; accP
++    vxorps  xmm15, xmm15, xmm15         ; corr (scalar, low)
++    xor     r8d, r8d                    ; blk idx = 0
++.mi8_blk:
++    cmp     r8, r13
++    jae     .mi8_red
++    lea     rbx, [r15 + 4]              ; aux
++    movzx   eax, word [r15]
++    vmovd   xmm8, eax
++    vcvtph2ps xmm8, xmm8                ; d
++    movzx   eax, word [r15 + 2]
++    vmovd   xmm9, eax
++    vcvtph2ps xmm9, xmm9                ; dmin
++    xor     ecx, ecx                    ; j = 0
++.mi8_sub:
++    cmp     ecx, 8
++    jae     .mi8_next_blk
++    call    q4k_sc_mn                   ; r9d=sc r10d=mn (rbx=aux)
++    ; coefP = d*sc*sx_j ; sx index = blk*8 + j  (r9d/r10d must survive loads)
++    mov     r11, r8
++    shl     r11, 3
++    add     r11, rcx                    ; r11 = jglob (blk*8+j)
++    vcvtsi2ss xmm0, xmm0, r9d
++    vmulss  xmm0, xmm0, xmm8            ; d*sc
++    vmulss  xmm0, xmm0, [rsp + r11*4]   ; * sx_j   ([rsp]=q8_xs base ptr --
++                                        ;  TODO(sketch): needs ptr+index in
++                                        ;  one reg; load ptr to reg first and
++                                        ;  accept sc_mn clobber audit)
++    vbroadcastss ymm0, xmm0             ; coefP bcast
++    ; corrCoef = -dmin*mn*sx_j ; S_j from q8_xsum[jglob]
++    vcvtsi2ss xmm1, xmm1, r10d
++    vmulss  xmm1, xmm1, xmm9            ; dmin*mn
++    vmulss  xmm1, xmm1, [rsp + r11*4]   ; * sx_j
++    ; packed segment + xi segment for this sub-block
++    mov     eax, ecx
++    shr     eax, 1
++    shl     eax, 5                      ; (j>>1)*32 packed offset
++    lea     r10, [r15 + rax + 16]       ; packed 32B segment
++    mov     rax, r11
++    shl     rax, 5                      ; jglob*32 xi byte offset
++    vmovdqu ymm2, [r10]
++    vmovdqa ymm3, [r12 + rax]           ; xi[0..31] linear
++    test    ecx, 1
++    jnz     .mi8_hi
++    vpand   ymm2, ymm2, [rel kq_mask0f8]        ; lo nibbles -> q bytes
++    jmp     .mi8_body
++.mi8_hi:
++    vpsrlw  ymm2, ymm2, 4
++    vpand   ymm2, ymm2, [rel kq_mask0f8]        ; hi nibbles -> q bytes
++.mi8_body:
++    vpmaddubsw ymm2, ymm2, ymm3         ; unsigned q x signed xi (int16)
++    vpmaddwd   ymm2, ymm2, ymm13        ; 8x int32 partial sums
++    vcvtdq2ps  ymm2, ymm2
++    vfmadd231ps ymm14, ymm2, ymm0       ; accP += P_partial * coefP
++    ; corr += S_j * (-(dmin*mn*sx))   -- scalar; TODO: vfnmadd231ss form
++    vcvtsi2ss xmm2, xmm2, dword [rel q8_xsum + r11*4]
++    ; TODO(sketch): rip-relative indexed mem is NOT encodable; materialize
++    ; q8_xsum base pointer (stack slot or extra callee-saved reg) first.
++    vxorps  xmm3, xmm3, xmm3
++    vsubss  xmm3, xmm3, xmm1            ; -coefC
++    vfmadd231ss xmm15, xmm2, xmm3       ; corr += S_j * (-coefC)
++    inc     ecx
++    jmp     .mi8_sub
++.mi8_next_blk:
++    add     r15, 144
++    inc     r8
++    jmp     .mi8_blk
++.mi8_red:
++    vhaddps ymm14, ymm14, ymm14
++    vhaddps ymm14, ymm14, ymm14
++    vextractf128 xmm2, ymm14, 1
++    vaddss  xmm14, xmm14, xmm2
++    vaddss  xmm14, xmm14, xmm15         ; + scalar correction sum
++    vmovss  [rdx], xmm14
++    add     rdx, 4
++    mov     r11, r13
++    imul    r11, 144
++    add     rbp, r11                    ; next row start
++    dec     r14
++    jnz     .mi8_row
++.mi8_done:
++    add     rsp, 8
++    pop     r15
++    pop     r14
++    pop     r13
++    pop     r12
++    pop     rbp
++    pop     rbx
++    ret
++%endif ; FAST_Q8
++
++; KNOWN SKETCH DEFECTS (fix at implementation time, all marked TODO above):
++;  D1. [rsp + r11*4] / [rel q8_xsum + r11*4]: one operand must be a plain
++;      register holding the array base. Cleanest: give q8_xs/q8_xsum bases
++;      to two stack slots loaded into scratch regs AFTER coef scalars are
++;      safely in xmm regs (q4k_sc_mn only clobbers r9/r10/r11/eax).
++;  D2. jglob in r11 is clobbered by q4k_sc_mn on the NEXT sub-block only --
++;      safe within one iteration, but the packed/xi offset computation after
++;      the call must not re-derive it from r11 post-call. Audit carefully.
++;  D3. Single fp32 accumulator (latency TODO) and packed reload for hi
++;      nibbles (TODO share load) are perf, not correctness, defects.
+
+--- a/shared/threads.asm  (H4/H5: dispatch, ~lines 27-37, 211-251, 481-607)
++++ b/shared/threads.asm
+ extern matmul_q8_0_range
+ extern matmul_q4k_range
+ extern matmul_q6k_range
+ extern matmul_q5k_range
+ extern matmul_q2k_range
+ extern matmul_q3k_range
++%if FAST_Q8
++extern matmul_q4k_i8_range
++extern q8_block_sums
++%endif
+@@ worker slice (~line 237) @@
+ .run_q4k_w:
++%if FAST_Q8
++    call    matmul_q4k_i8_range         ; WS28: INT8 acts (quantized by caller)
++%else
+     call    matmul_q4k_range
++%endif
+     jmp     .job_done
+@@ main-thread slice in tp_matmul_q8_0 (kind-1 branch is dead there today,
+    kind is forced 0 -- patch anyway for uniformity; low priority) @@
+ .main_q4k:
++%if FAST_Q8
++    call    matmul_q4k_i8_range
++%else
+     call    matmul_q4k_range
++%endif
+     jmp     .wait_workers
+@@ tp_matmul_kquant entry: add quantize-once prologue (mirror
+    tp_matmul_q8_0 lines 296-312; note EXTRA r9=kind to preserve) @@
+ tp_matmul_kquant:
++%if FAST_Q8
++    push    rdi
++    push    rsi
++    push    rdx
++    push    rcx
++    push    r8
++    push    r9                        ; kind (tp_matmul_q8_0 has no 6th arg)
++    mov     rdi, rsi                  ; x
++    mov     rsi, r8                   ; K
++    call    quantize_x_q8_0
++    mov     rdi, r8                   ; K
++    call    q8_block_sums
++    pop     r9
++    pop     r8
++    pop     rcx
++    pop     rdx
++    pop     rsi
++    pop     rdi
++%endif
+     mov     rax, [rel tp_n_threads]
+     cmp     rax, 1
+     jle     .kq_single
+@@ .kq_m4 (~line 552) @@
+ .kq_m4:
++%if FAST_Q8
++    call    matmul_q4k_i8_range
++%else
+     call    matmul_q4k_range
++%endif
+     jmp     .kq_wait
+@@ .kq_s4 single-thread (~line 603) @@
+ .kq_s4:
+     mov     r9, rcx                     ; r1 = M
+     mov     rcx, r8                     ; K
+     xor     r8d, r8d                    ; r0 = 0
++%if FAST_Q8
++    jmp     matmul_q4k_i8_range         ; quantize prologue above already ran
++%else
+     jmp     matmul_q4k_range
++%endif
++
++; NOTES:
++; - quantize+sums run BEFORE the n_threads branch so BOTH the worker-pool
++;   path and .kq_single see valid q8_xq/q8_xs/q8_xsum. (tp_matmul_q8_0 does
++;   the same ordering.)
++; - Stack alignment: 6 pushes = 48B; entry rsp%16==8 (return addr) ->
++;   after 6 pushes rsp%16==8... recheck at implementation (tp_matmul_q8_0
++;   uses 5 pushes + relies on its own alignment convention; copy its exact
++;   pattern and verify with a unit call, TODO).
++; - FAST_Q8=0 builds: prologue and i8 calls vanish; legacy FP32 path and
++;   its exact-reference status are preserved bit-for-bit.
++; - Kinds 2..5 (Q6_K/Q5_K/Q2_K/Q3_K) unchanged in this sketch; Q6_K i8 is a
++;   natural follow-up ((q-32) form: same trick, S_j scaled by -32*... see
++;   design doc follow-ups).
