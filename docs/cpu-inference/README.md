@@ -22,6 +22,8 @@ the Qwen3 shortlist, and the recommended plan.
 | [llmasm-extension-plan.md](llmasm-extension-plan.md) | Where Qwen3-only assumptions live (A–H), candidate models in priority order, implementation sketch, export timings, and the runtime-vs-code bottleneck table |
 | [handoff-2026-12-12.md](handoff-2026-12-12.md) | Fresh-agent handoff (2026-12-12): workstream partition, in-flight state, what exists by path, headline measured facts, standing preferences, suggested skills |
 | [requests-log.md](requests-log.md) | Durable user-request/decision log: dated verbatim intents, corrections, and standing preferences — append, don't rewrite |
+| [subagent-sandbox-plan-2026-12-20.md](subagent-sandbox-plan-2026-12-20.md) | Sandbox policy: capabilities, fail-closed recovery, helpers, and acceptance tests |
+| [sandbox-worker-brief.md](sandbox-worker-brief.md) | Pin workspace, stay sandboxed, use helpers, no `all` recovery |
 | [data/](data/) | Raw benchmark TSVs and the QA-battery results |
 
 Scripts: `scripts/bench-cpu-decode.sh` (this repo's assembly engine),
