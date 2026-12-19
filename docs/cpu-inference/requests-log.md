@@ -286,3 +286,18 @@ WS30 → WS32, resolving the shared `constants.inc` / `transformer.asm` /
 `matmul.asm` / `threads.asm` / exporter / oracle conflicts manually, running
 `make check` + `test-math` + feature oracle gates per merge, then one serial
 idle-gated benchmark pass and a dashboard/docs refresh.
+
+### 2026-12-20 — Sandbox defaults accepted; config-now build
+
+User verbatim intent:
+> "defaults accepted. build"
+
+Decisions recorded from `docs/cpu-inference/subagent-sandbox-plan-2026-12-20.md` §10:
+1. Research workers write a private workspace; the parent copies after review.
+2. Keep `readBoundary: "system"` until telemetry and helper readonly paths work.
+3. Sandbox allowlist is Hugging Face metadata/Hub hosts; S3 download names stay off default metadata work.
+4. Windows GPU probing is helper-only after `scripts/windows-probe.sh`; raw PowerShell stays denied.
+5. Workers may compile and run `04-gpu-probe` binaries inside the pinned workspace; no timed benches while agents share the host.
+6. Only the user grants `download-weights` (`LLM_ASM_USER_DOWNLOAD_WEIGHTS=1`).
+
+Build: `.cursor/sandbox.json`, fail-closed hooks, `scripts/host-telemetry.sh`, `scripts/windows-probe.sh`, local command ledger. Harness gaps remain: Task workspace field, named capabilities, sandboxed `/proc` telemetry, cheap sandbox setup.
